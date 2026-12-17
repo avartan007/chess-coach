@@ -1,5 +1,5 @@
 // Zero-dependency Web Audio API procedural SFX + ambient bed
-// + synced Kokoro-82M /film-vo.mp3 playback with automatic music ducking.
+// + synced Kokoro-82M /film-vo.mp3 playback (7 fast segments, atempo=1.1647).
 
 export function createFilmAudio(voUrl = '/film-vo.mp3') {
   let ctx = null;
@@ -10,30 +10,52 @@ export function createFilmAudio(voUrl = '/film-vo.mp3') {
   let muted = true;
   let lastCueSec = -1;
 
-  // Scheduled cue timestamps (in seconds) synced to filmScenes.jsx
+  // Crisp rhythmic SFX cues locked to exact 7-beat cuts and sub-beat hits
   const CUES = [
-    { t: 0.4, type: 'pluck', freq: 220 },
-    { t: 3.2, type: 'click' },
-    { t: 6.4, type: 'click' },
-    { t: 11.4, type: 'sweep' },
-    { t: 15.8, type: 'click' },
-    { t: 17.6, type: 'pluck', freq: 330 },
-    { t: 22.9, type: 'sweep' },
-    { t: 28.4, type: 'pluck', freq: 293.66 },
-    { t: 36.4, type: 'subdrop' },
-    { t: 41.2, type: 'click' },
-    { t: 43.0, type: 'chime' },
-    { t: 47.9, type: 'sweep' },
-    { t: 54.0, type: 'chime' },
+    // Beat 1: Friction (0.00 - 7.25)
+    { t: 0.15, type: 'pluck', freq: 220 },
+    { t: 1.05, type: 'click' },
+    { t: 2.00, type: 'click' },
+    { t: 2.95, type: 'click' },
+    { t: 3.90, type: 'click' },
+    // Beat 2: Import (7.25 - 16.36)
+    { t: 7.25, type: 'sweep' },
+    { t: 10.65, type: 'click' },
+    { t: 11.40, type: 'pluck', freq: 329.63 },
+    // Beat 3: Grades (16.36 - 25.28)
+    { t: 16.36, type: 'sweep' },
+    { t: 18.60, type: 'click' },
+    { t: 20.10, type: 'click' },
+    { t: 21.80, type: 'pluck', freq: 293.66 },
+    // Beat 4: Patterns (25.28 - 33.69)
+    { t: 25.28, type: 'sweep' },
+    { t: 27.60, type: 'pluck', freq: 349.23 },
+    { t: 30.80, type: 'click' },
+    // Beat 5: Coach (33.69 - 43.27)
+    { t: 33.69, type: 'sweep' },
+    { t: 36.10, type: 'pluck', freq: 392.0 },
+    { t: 38.40, type: 'click' },
+    { t: 39.20, type: 'click' },
+    { t: 40.00, type: 'click' },
+    { t: 40.80, type: 'click' },
+    // Beat 6: Drill / Night Plate (43.27 - 51.46)
+    { t: 43.27, type: 'subdrop' },
+    { t: 45.95, type: 'click' },
+    { t: 46.85, type: 'chime' },
+    // Beat 7: Local Close (51.46 - 60.00)
+    { t: 51.46, type: 'sweep' },
+    { t: 55.60, type: 'chime' },
   ];
 
-  // Speech windows for automatic music ducking (~55% attenuation)
+  // Exact speech windows from Kokoro-82M synthesis (scaled by 1 / 1.164676)
   const VO_WINDOWS = [
-    [0.5, 10.6],
-    [12.1, 22.1],
-    [23.7, 35.6],
-    [37.2, 47.2],
-    [48.7, 57.5],
+    [0.13, 7.17],
+    [7.29, 16.30],
+    [16.42, 25.22],
+    [25.34, 33.63],
+    [33.75, 43.21],
+    [43.33, 51.40],
+    [51.52, 58.60],
   ];
 
   function ensureContext() {
@@ -46,7 +68,7 @@ export function createFilmAudio(voUrl = '/film-vo.mp3') {
     master.connect(ctx.destination);
 
     musicGain = ctx.createGain();
-    musicGain.gain.value = 0.22;
+    musicGain.gain.value = 0.20;
     musicGain.connect(master);
 
     voEl = new Audio(voUrl);
@@ -67,7 +89,7 @@ export function createFilmAudio(voUrl = '/film-vo.mp3') {
     unlocked = true;
     muted = false;
     if (master && ctx) {
-      master.gain.setTargetAtTime(0.85, ctx.currentTime, 0.06);
+      master.gain.setTargetAtTime(0.88, ctx.currentTime, 0.04);
     }
   }
 
@@ -79,7 +101,7 @@ export function createFilmAudio(voUrl = '/film-vo.mp3') {
     }
     if (voEl) voEl.muted = true;
     if (master && ctx) {
-      master.gain.setTargetAtTime(0, ctx.currentTime, 0.04);
+      master.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
     }
   }
 
@@ -91,14 +113,14 @@ export function createFilmAudio(voUrl = '/film-vo.mp3') {
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
       osc.type = 'triangle';
-      osc.frequency.setValueAtTime(920, now);
-      osc.frequency.exponentialRampToValueAtTime(280, now + 0.045);
-      g.gain.setValueAtTime(0.18, now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+      osc.frequency.setValueAtTime(1040, now);
+      osc.frequency.exponentialRampToValueAtTime(300, now + 0.038);
+      g.gain.setValueAtTime(0.16, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.048);
       osc.connect(g);
       g.connect(master);
       osc.start(now);
-      osc.stop(now + 0.06);
+      osc.stop(now + 0.052);
     } else if (cue.type === 'pluck') {
       const root = cue.freq || 220;
       [root, root * 1.5].forEach((f, idx) => {
@@ -106,54 +128,54 @@ export function createFilmAudio(voUrl = '/film-vo.mp3') {
         const g = ctx.createGain();
         osc.type = 'sine';
         osc.frequency.setValueAtTime(f, now);
-        g.gain.setValueAtTime(idx === 0 ? 0.14 : 0.08, now);
-        g.gain.exponentialRampToValueAtTime(0.0008, now + 1.1);
+        g.gain.setValueAtTime(idx === 0 ? 0.13 : 0.07, now);
+        g.gain.exponentialRampToValueAtTime(0.0008, now + 0.72);
         osc.connect(g);
         g.connect(musicGain);
         osc.start(now);
-        osc.stop(now + 1.15);
+        osc.stop(now + 0.75);
       });
     } else if (cue.type === 'sweep') {
       const osc = ctx.createOscillator();
       const filter = ctx.createBiquadFilter();
       const g = ctx.createGain();
       osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(110, now);
-      osc.frequency.exponentialRampToValueAtTime(340, now + 0.35);
+      osc.frequency.setValueAtTime(125, now);
+      osc.frequency.exponentialRampToValueAtTime(380, now + 0.22);
       filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(600, now);
+      filter.frequency.setValueAtTime(680, now);
       g.gain.setValueAtTime(0.001, now);
-      g.gain.linearRampToValueAtTime(0.09, now + 0.15);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+      g.gain.linearRampToValueAtTime(0.095, now + 0.08);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.30);
       osc.connect(filter);
       filter.connect(g);
       g.connect(musicGain);
       osc.start(now);
-      osc.stop(now + 0.5);
+      osc.stop(now + 0.32);
     } else if (cue.type === 'subdrop') {
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(120, now);
-      osc.frequency.exponentialRampToValueAtTime(36, now + 0.55);
+      osc.frequency.setValueAtTime(132, now);
+      osc.frequency.exponentialRampToValueAtTime(36, now + 0.42);
       g.gain.setValueAtTime(0.32, now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.52);
       osc.connect(g);
       g.connect(master);
       osc.start(now);
-      osc.stop(now + 0.75);
+      osc.stop(now + 0.55);
     } else if (cue.type === 'chime') {
       [523.25, 659.25, 783.99].forEach((f, idx) => {
         const osc = ctx.createOscillator();
         const g = ctx.createGain();
         osc.type = 'sine';
-        osc.frequency.setValueAtTime(f, now + idx * 0.08);
-        g.gain.setValueAtTime(0.09, now + idx * 0.08);
-        g.gain.exponentialRampToValueAtTime(0.0008, now + idx * 0.08 + 0.85);
+        osc.frequency.setValueAtTime(f, now + idx * 0.06);
+        g.gain.setValueAtTime(0.09, now + idx * 0.06);
+        g.gain.exponentialRampToValueAtTime(0.0008, now + idx * 0.06 + 0.65);
         osc.connect(g);
         g.connect(musicGain);
-        osc.start(now + idx * 0.08);
-        osc.stop(now + idx * 0.08 + 0.9);
+        osc.start(now + idx * 0.06);
+        osc.stop(now + idx * 0.06 + 0.68);
       });
     }
   }
@@ -164,13 +186,13 @@ export function createFilmAudio(voUrl = '/film-vo.mp3') {
     // Auto-duck music bed during spoken VO windows
     if (ctx && musicGain) {
       const speaking = VO_WINDOWS.some(([a, b]) => t >= a && t <= b);
-      musicGain.gain.setTargetAtTime(speaking ? 0.10 : 0.28, ctx.currentTime, 0.12);
+      musicGain.gain.setTargetAtTime(speaking ? 0.09 : 0.24, ctx.currentTime, 0.08);
     }
 
     // Fire procedural cues once as playback crosses them
     if (isPlaying && !muted) {
       for (const cue of CUES) {
-        if (lastCueSec < cue.t && t >= cue.t && t - cue.t < 0.35) {
+        if (lastCueSec < cue.t && t >= cue.t && t - cue.t < 0.30) {
           playCue(cue);
         }
       }
@@ -180,7 +202,7 @@ export function createFilmAudio(voUrl = '/film-vo.mp3') {
     // Keep VO HTMLAudioElement in tight sync
     if (voEl) {
       if (isPlaying && !muted) {
-        if (Math.abs(voEl.currentTime - t) > 0.28) {
+        if (Math.abs(voEl.currentTime - t) > 0.24) {
           voEl.currentTime = Math.min(t, Math.max(0, (voEl.duration || 60) - 0.05));
         }
         if (voEl.paused && t < 59.8) {

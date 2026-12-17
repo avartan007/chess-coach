@@ -3,6 +3,7 @@ import {
   FILM_W,
   FILM_H,
   FILM_DURATION,
+  BEATS,
   T,
   FilmGrain,
   RegistrationMarks,
@@ -11,28 +12,29 @@ import {
 import {
   ProblemScene,
   ImportScene,
-  ForensicsScene,
+  GradesScene,
+  PatternsScene,
+  CoachScene,
   NightPlateScene,
   OutroScene,
 } from './filmScenes';
 import { createFilmAudio } from './filmAudio';
 
 function getActiveStage(t) {
-  if (t < 11.5) return 0;
-  if (t < 23.0) return 1;
-  if (t < 36.5) return 2;
-  if (t < 48.0) return 3;
-  return 4;
+  for (let i = BEATS.length - 1; i >= 0; i--) {
+    if (t >= BEATS[i].start) return i;
+  }
+  return 0;
 }
 
 const FilmStage = React.memo(function FilmStage({ t }) {
   const activeStage = getActiveStage(t);
-  // Flip HUD contrast only once the Night Plate wipe crosses the top band (y ~ 60px)
-  const isNight = t >= 36.9 && t <= 47.7;
+  // Flip HUD contrast only while Night Plate covers top band (43.45 - 51.30s)
+  const isNight = t >= 43.45 && t <= 51.30;
 
-  // Subtle continuous grid parallax drift (translate3d only, zero dead frames)
-  const gx = ((t * 4.5) % 56).toFixed(2);
-  const gy = ((t * 2.2) % 56).toFixed(2);
+  // Brisk continuous grid parallax drift (translate3d only, zero dead frames)
+  const gx = ((t * 11.5) % 56).toFixed(2);
+  const gy = ((t * 5.2) % 56).toFixed(2);
 
   return (
     <div
@@ -64,7 +66,9 @@ const FilmStage = React.memo(function FilmStage({ t }) {
 
       <ProblemScene t={t} />
       <ImportScene t={t} />
-      <ForensicsScene t={t} />
+      <GradesScene t={t} />
+      <PatternsScene t={t} />
+      <CoachScene t={t} />
       <NightPlateScene t={t} />
       <OutroScene t={t} />
 
@@ -81,7 +85,7 @@ export default function FilmPlayer({ onClose }) {
     window.matchMedia &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  const [t, setT] = useState(prefersReduced ? 39.5 : 0);
+  const [t, setT] = useState(prefersReduced ? 47.0 : 0);
   const [playing, setPlaying] = useState(!prefersReduced);
   const [muted, setMuted] = useState(true);
   const [scale, setScale] = useState(1);
@@ -90,7 +94,7 @@ export default function FilmPlayer({ onClose }) {
   const stageWrapRef = useRef(null);
   const scrubRef = useRef(null);
   const timeRef = useRef(null);
-  const tRef = useRef(prefersReduced ? 39.5 : 0);
+  const tRef = useRef(prefersReduced ? 47.0 : 0);
   const playingRef = useRef(!prefersReduced);
   const audioRef = useRef(null);
 

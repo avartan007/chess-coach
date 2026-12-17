@@ -17,6 +17,10 @@ export const T = {
   accentBorder: 'rgba(226,125,56,0.42)',
   danger: '#E86A50',
   dangerSoft: 'rgba(232,106,80,0.14)',
+  warn: '#E5B84B',
+  warnSoft: 'rgba(229,184,75,0.14)',
+  info: '#5CA9E6',
+  infoSoft: 'rgba(92,169,230,0.14)',
   success: '#4FAE78',
   successSoft: 'rgba(79,174,120,0.16)',
   sqLt: '#DEDBC8',
@@ -25,6 +29,17 @@ export const T = {
   grid: 'rgba(226,125,56,0.055)',
   nightBg: '#060403',
 };
+
+// ─── Exact Audio-Locked Beat Boundaries (Kokoro atempo=1.1647) ────────────────
+export const BEATS = [
+  { start: 0.00, end: 7.25, label: 'Friction' },
+  { start: 7.25, end: 16.36, label: 'Import' },
+  { start: 16.36, end: 25.28, label: 'Grades' },
+  { start: 25.28, end: 33.69, label: 'Patterns' },
+  { start: 33.69, end: 43.27, label: 'Coach' },
+  { start: 43.27, end: 51.46, label: 'Drill' },
+  { start: 51.46, end: 60.00, label: 'Local' },
+];
 
 // ─── Pure f(t) Deterministic Easing Helpers ───────────────────────────────────
 export const clamp = (v, min = 0, max = 1) => Math.max(min, Math.min(max, v));
@@ -94,19 +109,19 @@ export const RegistrationMarks = React.memo(function RegistrationMarks() {
   );
 });
 
-// ─── Punctuation-Safe Word-by-Word Blur+Rise Kinetic Captions ─────────────────
+// ─── Swift Word-by-Word Blur+Rise Kinetic Captions ────────────────────────────
 export function KineticWords({
   text,
   t,
   start,
   outStart,
-  stagger = 0.08,
+  stagger = 0.045,
   size = 44,
   align = 'left',
   className = '',
 }) {
-  const exitP = t > outStart ? accelExit(seg(t, outStart, 0.35)) : 0;
-  if (t < start - 0.05 || exitP >= 1) return null;
+  const exitP = t > outStart ? accelExit(seg(t, outStart, 0.18)) : 0;
+  if (t < start - 0.03 || exitP >= 1) return null;
 
   const words = text.split(/\s+/);
   return (
@@ -116,15 +131,15 @@ export function KineticWords({
         display: 'flex',
         flexWrap: 'wrap',
         justifyContent: align === 'center' ? 'center' : 'flex-start',
-        gap: '0.26em',
+        gap: '0.24em',
         fontFamily: 'Outfit, sans-serif',
         fontWeight: 600,
         fontSize: size,
-        lineHeight: 1.12,
-        letterSpacing: '-0.025em',
+        lineHeight: 1.08,
+        letterSpacing: '-0.03em',
         color: T.ink,
         opacity: 1 - exitP,
-        transform: `translate3d(0, ${(-14 * exitP).toFixed(2)}px, 0)`,
+        transform: `translate3d(0, ${(-12 * exitP).toFixed(2)}px, 0)`,
         textRendering: 'geometricPrecision',
       }}
     >
@@ -133,8 +148,8 @@ export function KineticWords({
         const word = m ? m[1] : raw;
         const punct = m ? m[2] : '';
         const isKw = Boolean(m);
-        const wP = expoOut(seg(t, start + i * stagger, 0.42));
-        const boxP = isKw ? expoOut(seg(t, start + i * stagger + 0.14, 0.36)) : 0;
+        const wP = expoOut(seg(t, start + i * stagger, 0.24));
+        const boxP = isKw ? expoOut(seg(t, start + i * stagger + 0.06, 0.20)) : 0;
 
         return (
           <span
@@ -144,8 +159,8 @@ export function KineticWords({
               alignItems: 'baseline',
               position: 'relative',
               opacity: wP,
-              transform: `translate3d(0, ${((1 - wP) * 14).toFixed(2)}px, 0)`,
-              filter: wP < 0.99 ? `blur(${((1 - wP) * 6).toFixed(2)}px)` : 'none',
+              transform: `translate3d(0, ${((1 - wP) * 12).toFixed(2)}px, 0)`,
+              filter: wP < 0.99 ? `blur(${((1 - wP) * 4).toFixed(2)}px)` : 'none',
             }}
           >
             {isKw ? (
@@ -157,9 +172,9 @@ export function KineticWords({
                     inset: '2px -2px',
                     border: `1.5px dashed ${T.accent}`,
                     borderRadius: 6,
-                    background: 'rgba(226,125,56,0.12)',
+                    background: 'rgba(226,125,56,0.14)',
                     opacity: boxP,
-                    transform: `scaleX(${(0.68 + 0.32 * boxP).toFixed(3)})`,
+                    transform: `scaleX(${(0.72 + 0.28 * boxP).toFixed(3)})`,
                     transformOrigin: 'left center',
                   }}
                 />
@@ -196,12 +211,12 @@ export function FocusBox({ show, color = T.accent, className = '' }) {
       className={className}
       style={{
         position: 'absolute',
-        inset: -6,
+        inset: -5,
         border: `2px solid ${color}`,
         borderRadius: 12,
         boxShadow: `0 0 0 4px ${color}22`,
         opacity: p,
-        transform: `scale(${(1.06 - 0.06 * p).toFixed(3)})`,
+        transform: `scale(${(1.05 - 0.05 * p).toFixed(3)})`,
         pointerEvents: 'none',
       }}
     />
@@ -210,7 +225,7 @@ export function FocusBox({ show, color = T.accent, className = '' }) {
 
 // ─── Expanding Click Ring / Shockwave ─────────────────────────────────────────
 export function ClickRing({ x, y, t, at, size = 64, color = T.accent }) {
-  const p = seg(t, at, 0.65);
+  const p = seg(t, at, 0.42);
   if (p <= 0 || p >= 1) return null;
   const ep = expoOut(p);
   return (
@@ -225,7 +240,7 @@ export function ClickRing({ x, y, t, at, size = 64, color = T.accent }) {
         borderRadius: '999px',
         border: `2px solid ${color}`,
         opacity: 1 - ep,
-        transform: `scale(${(0.32 + 1.25 * ep).toFixed(3)})`,
+        transform: `scale(${(0.35 + 1.25 * ep).toFixed(3)})`,
         pointerEvents: 'none',
         zIndex: 35,
       }}
@@ -265,8 +280,8 @@ export function Cursor({ x, y, clicking = 0, opacity = 1 }) {
   );
 }
 
-// ─── Persistent Mono HUD + Animated Stepper Pill ──────────────────────────────
-const STAGE_LABELS = ['Friction', 'Import', 'Forensics', 'Drill', 'Local'];
+// ─── Persistent Mono HUD + 7-Stage Animated Stepper Pill ──────────────────────
+const STAGE_LABELS = BEATS.map((b) => b.label);
 
 export function StageHUD({ t, activeStage, isNight = false }) {
   const fg = isNight ? '#F7EFE4' : T.ink;
@@ -275,14 +290,26 @@ export function StageHUD({ t, activeStage, isNight = false }) {
 
   const mm = String(Math.floor(t / 60)).padStart(2, '0');
   const ss = String(Math.floor(t % 60)).padStart(2, '0');
+  const progressPct = clamp(t / FILM_DURATION) * 100;
 
   return (
     <div
       className="pointer-events-none absolute left-0 right-0 top-0 z-30 flex flex-col"
       style={{ color: fg }}
     >
+      {/* Top 2px Film Progress Rail */}
+      <div style={{ height: 2, width: '100%', background: 'rgba(247,239,228,0.06)' }}>
+        <div
+          style={{
+            height: '100%',
+            width: `${progressPct.toFixed(2)}%`,
+            background: T.accent,
+          }}
+        />
+      </div>
+
       <div
-        className="flex items-center justify-between px-10 py-4"
+        className="flex items-center justify-between px-10 py-3.5"
         style={{ borderBottom: `1px solid ${line}` }}
       >
         <div className="flex items-center gap-2.5 font-mono text-xs tracking-wide">
@@ -295,22 +322,22 @@ export function StageHUD({ t, activeStage, isNight = false }) {
               background: T.accent,
             }}
           />
-          <span style={{ fontWeight: 600 }}>CHESS COACH</span>
+          <span style={{ fontWeight: 600 }}>CHESS COACH OS</span>
           <span style={{ color: muted }}>/ DEPTH-14 ENGINE</span>
         </div>
 
         <div className="flex items-center gap-4 font-mono text-xs tabular-nums" style={{ color: muted }}>
-          <span>{`0${activeStage + 1}/05`}</span>
+          <span>{`0${activeStage + 1}/07`}</span>
           <span>{`${mm}:${ss} / 01:00`}</span>
         </div>
       </div>
 
-      {/* Stepper Pill */}
-      <div className="flex justify-center pt-3">
+      {/* 7-Stage Stepper Pill */}
+      <div className="flex justify-center pt-2.5">
         <div
-          className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full font-mono text-[11px] tracking-wide"
+          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-mono text-[11px] tracking-wide"
           style={{
-            background: isNight ? 'rgba(20,14,11,0.92)' : 'rgba(20,14,11,0.78)',
+            background: isNight ? 'rgba(20,14,11,0.92)' : 'rgba(20,14,11,0.82)',
             border: `1px solid ${line}`,
           }}
         >
@@ -323,11 +350,11 @@ export function StageHUD({ t, activeStage, isNight = false }) {
                   display: 'flex',
                   alignItems: 'center',
                   gap: 6,
-                  padding: active ? '2px 8px' : '2px 2px',
+                  padding: active ? '2px 8px' : '2px 3px',
                   borderRadius: 999,
-                  background: active ? 'rgba(226,125,56,0.18)' : 'transparent',
+                  background: active ? 'rgba(226,125,56,0.20)' : 'transparent',
                   border: active ? `1px solid ${T.accentBorder}` : '1px solid transparent',
-                  transition: 'background 0.2s ease',
+                  transition: 'background 0.16s ease',
                 }}
               >
                 <span
@@ -339,7 +366,7 @@ export function StageHUD({ t, activeStage, isNight = false }) {
                   }}
                 />
                 {active && (
-                  <span style={{ color: T.ink, fontWeight: 500 }}>{label}</span>
+                  <span style={{ color: T.ink, fontWeight: 600 }}>{label}</span>
                 )}
               </div>
             );
@@ -381,8 +408,8 @@ export function MiniBoard({
         height: size,
         borderRadius: 10,
         overflow: 'hidden',
-        border: '1px solid rgba(226,125,56,0.28)',
-        boxShadow: '0 24px 60px rgba(0,0,0,0.65)',
+        border: '1px solid rgba(226,125,56,0.32)',
+        boxShadow: '0 24px 60px rgba(0,0,0,0.68)',
       }}
     >
       <div
@@ -505,7 +532,7 @@ export function MiniBoard({
               strokeWidth={5.5}
               strokeLinecap="round"
               markerEnd="url(#film-arrow)"
-              opacity={0.92}
+              opacity={0.94}
             />
           </svg>
         );
