@@ -7,37 +7,40 @@ const PERSONA_DETAILS = {
     name: 'Grandmaster Coach',
     title: 'Elite Classical Mentor',
     icon: '👑',
+    color: '#F7DAC4',
     avatarBg: 'linear-gradient(135deg, #F7DAC4 0%, #D06020 100%)',
     description: 'Calculates structural advantages, pawn coordinate hierarchies, and classical grandmaster principles with deep strategic foresight.',
-    greeting: 'Welcome back. I have analyzed your recent matches against the engine. Let us examine your coordinates, playstyle constraints, and strategic imbalances.'
+    greeting: 'Welcome back. I have analyzed your recent matches against the engine. Let us examine your coordinates, playstyle constraints, and strategic imbalances.',
   },
   demon: {
     name: 'Tactical Demon',
     title: 'Esports Attack Specialist',
     icon: '👹',
-    avatarBg: 'linear-gradient(135deg, #B83C24 0%, #E27D38 100%)',
+    color: '#E86A50',
+    avatarBg: 'linear-gradient(135deg, #E86A50 0%, #E27D38 100%)',
     description: 'Thrives on absolute tactical chaos, mating nets, aggressive sacrifices, and overwhelming pressure. Demands dynamic initiative.',
-    greeting: 'ACTIVE TARGET ACQUIRED! I scanned your games—some beautiful tactical shots, but also some absolute collapses! Let’s hunt down your weaknesses and crush them!'
+    greeting: 'ACTIVE TARGET ACQUIRED! I scanned your games—some beautiful tactical shots, but also some absolute collapses! Let’s hunt down your weaknesses and crush them!',
   },
   teacher: {
     name: 'Calm Teacher',
     title: 'Positional & Psychological Mentor',
     icon: '🧘',
-    avatarBg: 'linear-gradient(135deg, #4FAE78 0%, #3CB8C4 100%)',
+    color: '#4FAE78',
+    avatarBg: 'linear-gradient(135deg, #4FAE78 0%, #4DC7D3 100%)',
     description: 'Focuses on emotional composure, consistent move pacing, piece harmony, and cognitive breathing. Your psychological growth anchor.',
-    greeting: 'Hello, my friend. Let us take a deep, mindful breath. Mistakes are not failures—they are simply landmarks on your journey to rated mastery.'
+    greeting: 'Hello, my friend. Let us take a deep, mindful breath. Mistakes are not failures—they are simply landmarks on your journey to rated mastery.',
   },
   brutal: {
     name: 'Brutal Analyzer',
     title: 'Uncensored Critique Engine',
     icon: '💀',
-    avatarBg: 'linear-gradient(135deg, #BAA28C 0%, #7A5E4B 100%)',
+    color: '#C9B39E',
+    avatarBg: 'linear-gradient(135deg, #C9B39E 0%, #8C705C 100%)',
     description: 'Direct, dry, and brutally honest. Calls out lazy calculations and garbage blunders without sugarcoating.',
-    greeting: 'Well, well. I looked at your games. Frankly, some of those move selections were absolute garbage. Let’s sit down and figure out why you kept hanging pieces.'
-  }
+    greeting: 'Well, well. I looked at your games. Frankly, some of those move selections were absolute garbage. Let’s sit down and figure out why you kept hanging pieces.',
+  },
 };
 
-// Heuristic RAG Response Generator
 function generateCoachReply(message, profile, username, games, persona) {
   const query = message.toLowerCase();
   const arche = profile?.archetype || 'The Universal Strategist';
@@ -48,321 +51,273 @@ function generateCoachReply(message, profile, username, games, persona) {
   const rushing = profile?.rushing_blunders || 0;
   const chains = profile?.blunder_chains || 0;
   const queenDrop = profile?.queen_loss_drop || 0;
-  const wins = profile?.wins || 0;
-  const losses = profile?.losses || 0;
-
-  let reply = '';
 
   if (query.includes('style') || query.includes('personality') || query.includes('who am i') || query.includes('diagnose')) {
     switch (persona) {
       case 'demon':
-        reply = `YOU ARE AN ATTACKING BEAST! The telemetry maps you as ${arche.toUpperCase()}! You share direct tactical DNA with ${player.toUpperCase()}! You love aggressive complications, but your aggression score is ${profile?.aggression || 50}%. We need to turn up the heat! Stop playing passive defense and start throwing pawns at their king! Let's get aggressive!`;
-        break;
+        return `YOU ARE AN ATTACKING BEAST! The telemetry maps you as ${arche.toUpperCase()}! You share direct tactical DNA with ${player.toUpperCase()}! Your aggression score is ${profile?.aggression || 50}%. Stop playing passive defense and start throwing pawns at their king!`;
       case 'teacher':
-        reply = `Your playstyle aligns beautifully with ${arche}. You share the classical harmony of ${player}. Your patience index sits at ${profile?.patience || 50}%, which shows a healthy capacity for strategic waiting. However, we must ensure your safety score (${profile?.safety || 50}%) remains stable under tactical storms. Focus on steady piece development first.`;
-        break;
+        return `Your playstyle aligns beautifully with ${arche}. You share the classical harmony of ${player}. Your patience index sits at ${profile?.patience || 50}%, showing a healthy capacity for strategic waiting. Focus on raising your safety score (${profile?.safety || 50}%) under tactical storms.`;
       case 'brutal':
-        reply = `They call your playstyle "${arche}"—which is a fancy way of saying you play like ${player}. Honestly, your complexity index is ${profile?.complexity || 50}%, meaning you construct incredibly chaotic positions only to blunder them away. You have some active attacking ideas, but your safety is severely lacking. Let's make piece security a rule.`;
-        break;
+        return `They call your playstyle "${arche}"—a fancy way of saying you play like ${player}. Your complexity index is ${profile?.complexity || 50}%, meaning you construct chaotic positions only to blunder them away. Make piece security a rule.`;
       case 'grandmaster':
       default:
-        reply = `My evaluation classifies your strategic archetype as ${arche}, showing structural tendencies comparable to ${player}. Your aggression index is calibrated at ${profile?.aggression || 50}% against a positional patience score of ${profile?.patience || 50}%. This suggests a classic mid-complexity profile. To advance, you must refine your transition phases and master back-rank piece coordination.`;
+        return `My evaluation classifies your strategic archetype as ${arche}, showing structural tendencies comparable to ${player}. Your aggression index is calibrated at ${profile?.aggression || 50}% against a positional patience score of ${profile?.patience || 50}%. Refine your transition phases and back-rank coordination.`;
     }
-  } else if (query.includes('blunder') || query.includes('queen') || query.includes('lose') || query.includes('mistake')) {
+  } else if (query.includes('blunder') || query.includes('queen') || query.includes('lose') || query.includes('mistake') || query.includes('rush')) {
     switch (persona) {
       case 'demon':
-        reply = `TACTICAL COLLAPSE WARNING! Your blunder rate is ${blunderRate}%! That is too high! And look here: you suffered a queen loss accuracy drop of ${queenDrop}%! You are panic-capturing when things go wrong! When you lose material, you must NOT collapse. Double down on active counter-attacks instead of hanging more pieces!`;
-        break;
+        return `TACTICAL COLLAPSE WARNING! Your blunder rate is ${blunderRate}%! You suffered a queen loss accuracy drop of ${queenDrop}%! When you lose material, do NOT panic-capture—double down on active counter-attacks!`;
       case 'teacher':
-        reply = `It appears you have a blunder rate of ${blunderRate}%. Do not be discouraged. A key pattern I noticed is your time pressure performance: you made ${rushing} errors in under 2 seconds of thinking time! This indicates move-rushing. Next time you face a threat, take a slow 5-second pause to evaluate your candidate options.`;
-        break;
+        return `Your blunder rate is ${blunderRate}%. Do not be discouraged: you made ${rushing} errors in under 2 seconds of thinking time, which indicates move-rushing. Next time you face a threat, take a slow 5-second pause before clicking.`;
       case 'brutal':
-        reply = `You have a blunder rate of ${blunderRate}%. Under 2% is grandmaster standard; your score is, well, amateur. You committed ${rushing} blunders in under 2 seconds, which is absolutely brainless. You also had ${chains} back-to-back blunder chains—meaning once you make one mistake, you immediately follow it with another one. Wake up!`;
-        break;
+        return `You have a blunder rate of ${blunderRate}%. You committed ${rushing} blunders in under 2 seconds and ${chains} back-to-back blunder chains. Slow down and check captures before you move.`;
       case 'grandmaster':
       default:
-        reply = `Your tactical blunder coefficient is currently measured at ${blunderRate}%. The primary structural vulnerability I isolated is move rushing: you committed ${rushing} errors in under 1.8 seconds of evaluation. Additionally, you triggered ${chains} consecutive error chains, indicating a psychological struggle to reset after a setback. Focus on tactical double-checks on move 15-25.`;
+        return `Your tactical blunder rate is ${blunderRate}%. The primary structural vulnerability is move rushing: ${rushing} errors in under 1.8 seconds, plus ${chains} consecutive error chains. Focus on a 3-second blunder check on moves 15–25.`;
     }
   } else if (query.includes('coordinate') || query.includes('square') || query.includes('hotspot') || query.includes('f7')) {
     switch (persona) {
       case 'demon':
-        reply = `BOARD DEFENSE WARNING! Your worst coordinate hotspot is ${worstSq}! You committed ${worstSqCount} critical tactical errors on this exact square! Opponents are targeting your ${worstSq} square because you leave it completely undefended! Next game, place a bishop or rook to guard ${worstSq} and blow open their lines instead!`;
-        break;
+        return `BOARD DEFENSE WARNING! Your worst coordinate hotspot is ${worstSq} (${worstSqCount} tactical ${worstSqCount === 1 ? 'error' : 'errors'})! Opponents target ${worstSq} because it is undefended—guard it and counterattack!`;
       case 'teacher':
-        reply = `Our tactical hotspot mapping has identified the ${worstSq} square as a recurring coordinate vulnerability, with ${worstSqCount} errors occurring here. Often, this happens because we lose track of undefended pieces. Try to visualize an invisible green coordinate line connecting your pieces on ${worstSq}.`;
-        break;
+        return `Our tactical hotspot mapping identified ${worstSq} as a recurring vulnerability (${worstSqCount} ${worstSqCount === 1 ? 'error' : 'errors'}). Before moving, visualize the defenders covering ${worstSq}.`;
       case 'brutal':
-        reply = `You committed ${worstSqCount} errors on ${worstSq}. Frankly, it is embarrassing. You are completely blind to threats on the ${worstSq} square. Stop leaving your pieces completely undefended in the center of the board. Guard ${worstSq} or expect to keep losing.`;
-        break;
+        return `You committed ${worstSqCount} ${worstSqCount === 1 ? 'error' : 'errors'} on ${worstSq}. Guard ${worstSq} or expect to keep dropping material there.`;
       case 'grandmaster':
       default:
-        reply = `A spatial analysis of your coordinates maps a significant tactical hotspot on ${worstSq}, accumulating ${worstSqCount} errors across ${games.length} games. This coordinate weakness typically stems from a failure to calculate opponent line-of-sight attacks across the Z-axis. Ensure your pieces on ${worstSq} are fully supported.`;
+        return `Spatial analysis maps your primary tactical hotspot to ${worstSq}, accumulating ${worstSqCount} ${worstSqCount === 1 ? 'error' : 'errors'} across ${games.length} games. Ensure your pieces defending ${worstSq} are coordinated.`;
     }
   } else if (query.includes('tilt') || query.includes('angry') || query.includes('panic') || query.includes('streaks')) {
     switch (persona) {
       case 'demon':
-        reply = `TILT DETECTED! You entered ${chains} blunder chains! When you make a mistake, you go into an aggressive frenzy and throw the game away! Don't let them get in your head! Channel that fire into a calculated checkmate storm instead of rapid-fire panic moves!`;
-        break;
+        return `TILT DETECTED! You entered ${chains} blunder chains! Don't let setbacks trigger rapid-fire panic moves—channel that energy into a calculated counter-attack!`;
       case 'teacher':
-        reply = `Emotional tilt is a natural hurdle. I see your material loss drop sits at ${queenDrop}%, indicating a significant composure shift after losing major pieces. Let us make a commitment: when you lose a major piece, hands off the mouse. Take a deep, conscious breath, count to three, and only then proceed.`;
-        break;
+        return `Emotional tilt is a natural hurdle. Your post-queen-loss drop sits at ${queenDrop}%. When you lose a major piece, take your hand off the mouse, breathe deeply for three seconds, and reset.`;
       case 'brutal':
-        reply = `Your composure is highly unstable. Your accuracy drops by ${queenDrop}% immediately after losing material. You are panic-moving. You also had ${chains} mistake cycles. If you keep playing blitz scrambles when you are tilted, you will continue your rated slide. Close the tab and rest.`;
-        break;
+        return `Your accuracy drops by ${queenDrop}% after losing material, triggering ${chains} mistake cycles. Stop instant-queuing blitz when tilted.`;
       case 'grandmaster':
       default:
-        reply = `A psychological audit reveals a composure deficit under material stress: your accuracy index drops by ${queenDrop}% in post-queen-loss phases. This creates an immediate cognitive cascade of ${chains} consecutive blunders. I recommend implementing a 10-second buffer rule immediately following any material transition.`;
+        return `Psychological audit reveals a ${queenDrop}% accuracy drop after major material loss, creating ${chains} consecutive blunder chains. Implement a 10-second reset rule after any heavy exchange.`;
     }
+  } else if (query.includes('opening')) {
+    const wOpen = profile?.recommended_opening_white || 'Italian Game';
+    const bOpen = profile?.recommended_opening_black || 'Caro-Kann Defense';
+    return `Based on your ${arche} profile, play ${wOpen} with White and ${bOpen} with Black. ${profile?.opening_reason || ''}`;
   } else if (query.includes('roadmap') || query.includes('train') || query.includes('next') || query.includes('practice')) {
-    switch (persona) {
-      case 'demon':
-        reply = `TIME FOR TACTICAL DRILLS! We are targeting your Week 1 roadmap: Queen Safety and Rushing Mitigation! You need to practice forced mate nets and stop clicking instantly! Attack, attack, and solve those progression modules! Let's get to work!`;
-        break;
-      case 'teacher':
-        reply = `For your next developmental milestone, I recommend focusing on Week 1 of your adaptive roadmap: Queen Safety & Composure. Practice coordinates and slow down your pacing. You have completed several games; let us refine our baseline positional patience first.`;
-        break;
-      case 'brutal':
-        reply = `What you need to train is basic tactical awareness. You need to focus on Week 1: Queen Safety. You keep gifting queens in open files. Solve the blunder puzzles, and don't try to unlock Week 2 until you can solve Week 1 without guessing.`;
-        break;
-      case 'grandmaster':
-      default:
-        reply = `Your calculated developmental path directs you to prioritize Week 1 of the progression roadmap, specifically: Rushing Mitigation and Coordinate Integrity. Focus on resolving the puzzles in the Blunder Trainer to stabilize your tactical baseline before advancing to middlegame structures.`;
-    }
-  } else {
-    // General fallback
-    switch (persona) {
-      case 'demon':
-        reply = `I LIKE THE ENERGY! Let’s keep attacking! We have analyzed ${games.length} matches. Ask me about your Blunder Rate, Tilt Warnings, Worst Square, or Opening DNA, and let’s crush the next opponent!`;
-        break;
-      case 'teacher':
-        reply = `That is an interesting question, my friend. Reflecting on our analysis of ${games.length} games, we see clear pathways ofrated improvement. Would you like to explore your Chess Personality profile, Tilt composition, or Opening recommendations?`;
-        break;
-      case 'brutal':
-        reply = `I have no idea what you are trying to ask, but I suggest you look at your actual statistics. We have ${games.length} games of raw proof. Ask about your blunders, playstyle, or opening deviations if you actually want to rated-up.`;
-        break;
-      case 'grandmaster':
-      default:
-        reply = `An intriguing query. Across our sample size of ${games.length} engine-evaluated games, the behavioral patterns point toward a solid strategic base with critical tactical bottlenecks. I can clarify your Playstyle metrics, Composure tilt ratings, or recommend opening expansions.`;
-    }
+    return `Focus on your Blunder Trainer puzzles next: slow down before capturing, verify undefended squares around ${worstSq}, and drill each missed tactic until you solve it cleanly without hints.`;
   }
 
-  return reply;
+  switch (persona) {
+    case 'demon':
+      return `I LIKE THE ENERGY! We analyzed ${games.length} matches. Ask me about your Blunder Rate, Tilt Warnings, Worst Square, or Opening DNA!`;
+    case 'teacher':
+      return `That is an interesting question, my friend. Reflecting on our analysis of ${games.length} games, we see clear pathways of rated improvement. Would you like to explore your Chess Personality profile, Tilt composure, or Opening recommendations?`;
+    case 'brutal':
+      return `Look at your actual statistics across ${games.length} games. Ask about your blunders, playstyle, or opening recommendations if you want to climb.`;
+    case 'grandmaster':
+    default:
+      return `Across our sample of ${games.length} engine-evaluated games, your patterns point toward a solid strategic base with specific tactical bottlenecks. Ask me about your Playstyle metrics, Composure tilt ratings, or Opening recommendations.`;
+  }
 }
 
 export default function CoachView() {
   const { games, psychProfile, username, coachPersona } = useChessStore();
-  const [messages, setMessages] = useState([]);
+  const activePersona = PERSONA_DETAILS[coachPersona] || PERSONA_DETAILS.grandmaster;
+
+  const [messages, setMessages] = useState(() => [
+    {
+      id: `welcome-${coachPersona}`,
+      sender: 'coach',
+      personaId: coachPersona,
+      text: activePersona.greeting,
+      timestamp: new Date(),
+    },
+  ]);
   const [inputText, setInputText] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const chatEndRef = useRef(null);
+  const prevPersonaRef = useRef(coachPersona);
 
-  const activePersona = PERSONA_DETAILS[coachPersona] || PERSONA_DETAILS.grandmaster;
-
-  // Initialize with greeting
+  // Preserve chat history when switching personas — append a clean handoff greeting
   useEffect(() => {
-    setMessages([
-      {
-        id: 'welcome',
-        sender: 'coach',
-        text: activePersona.greeting,
-        timestamp: new Date()
-      }
-    ]);
-  }, [coachPersona]);
+    if (prevPersonaRef.current !== coachPersona) {
+      prevPersonaRef.current = coachPersona;
+      setMessages(prev => [
+        ...prev,
+        {
+          id: `switch-${coachPersona}-${Date.now()}`,
+          sender: 'coach',
+          personaId: coachPersona,
+          text: activePersona.greeting,
+          timestamp: new Date(),
+        },
+      ]);
+    }
+  }, [coachPersona, activePersona.greeting]);
 
-  // Scroll to bottom of chat
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, isTyping]);
 
   const handleSend = (textToSend) => {
-    const text = textToSend || inputText;
-    if (!text.trim()) return;
+    const text = (textToSend || inputText).trim();
+    if (!text) return;
 
-    // Play click sound
     playSynthSound('click');
 
     const userMsg = {
       id: `user-${Date.now()}`,
       sender: 'user',
-      text: text,
-      timestamp: new Date()
+      text,
+      timestamp: new Date(),
     };
 
     setMessages(prev => [...prev, userMsg]);
     if (!textToSend) setInputText('');
-    
-    // Trigger typing indicator
     setIsTyping(true);
 
     setTimeout(() => {
       const replyText = generateCoachReply(text, psychProfile, username, games, coachPersona);
-      
-      // Play chimes sound on reply
       playSynthSound('brilliancy');
-
-      const coachMsg = {
-        id: `coach-${Date.now()}`,
-        sender: 'coach',
-        text: replyText,
-        timestamp: new Date()
-      };
-
       setIsTyping(false);
-      setMessages(prev => [...prev, coachMsg]);
-    }, 900);
+      setMessages(prev => [
+        ...prev,
+        {
+          id: `coach-${Date.now()}`,
+          sender: 'coach',
+          personaId: coachPersona,
+          text: replyText,
+          timestamp: new Date(),
+        },
+      ]);
+    }, 650);
   };
 
   const PRESET_QUERIES = [
-    { text: '📊 Analyze my playstyle DNA', label: 'Playstyle DNA' },
-    { text: '⏳ Why do I keep rushing my moves?', label: 'Pacing & Pushes' },
-    { text: '🎯 Explain my worst board coordinate error', label: 'Worst Hotspot' },
-    { text: '🧠 How can I prevent emotional tilt?', label: 'Composure & Tilt' },
-    { text: '♟ Recommended openings for my style', label: 'Opening DNA' }
+    { text: 'Analyze my playstyle DNA', label: 'Playstyle DNA' },
+    { text: 'Why do I keep rushing my moves?', label: 'Pacing & Rushing' },
+    { text: 'Explain my worst board coordinate error', label: 'Worst Hotspot' },
+    { text: 'How can I prevent emotional tilt?', label: 'Composure & Tilt' },
+    { text: 'Recommended openings for my style', label: 'Opening DNA' },
   ];
 
   return (
-    <div className="h-full flex flex-col p-6 overflow-hidden max-w-6xl mx-auto">
+    <div className="h-full flex flex-col p-4 sm:p-6 lg:overflow-hidden max-w-6xl mx-auto">
       {/* View Header */}
-      <div className="mb-6 shrink-0 flex items-baseline gap-3">
-        <h2 className="font-outfit text-2xl font-800 text-[#F7EFE4]">AI Coaching Assistant</h2>
-        <span className="font-mono text-[11px] text-[#7A5E4B]">
-          {username ? `${username} · ` : ''} Conversational Coach active · {activePersona.title}
+      <div className="mb-4 sm:mb-6 shrink-0 flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-3">
+        <h2 className="font-outfit text-xl sm:text-2xl font-800 text-[#F7EFE4]">AI Coaching Assistant</h2>
+        <span className="font-mono text-xs text-[#A68B76]">
+          {username ? `${username} · ` : ''}{activePersona.title}
         </span>
       </div>
 
-      {/* Main Two-Column Layout */}
-      <div className="flex-1 flex gap-6 overflow-hidden min-h-0">
-        
-        {/* Left Column: Active Coach Bio */}
-        <motion.div 
-          initial={{ opacity: 0, x: -20 }}
+      {/* Responsive Two-Column Layout */}
+      <div className="flex-1 flex flex-col lg:flex-row gap-4 sm:gap-6 min-h-0">
+        {/* Coach Bio (compact banner on mobile, sidebar on desktop) */}
+        <motion.aside
+          initial={{ opacity: 0, x: -16 }}
           animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.4 }}
-          className="w-80 shrink-0 glass rounded-2xl p-6 flex flex-col justify-between"
-          style={{ background: 'rgba(26,18,14,0.65)' }}
+          transition={{ duration: 0.35 }}
+          className="w-full lg:w-80 shrink-0 glass rounded-2xl p-4 sm:p-6 flex flex-row lg:flex-col items-center lg:items-stretch justify-between gap-4"
+          style={{ background: 'rgba(26,18,14,0.68)' }}
         >
-          <div className="flex flex-col items-center text-center">
-            {/* Avatar Shield */}
-            <div 
-              style={{
-                width: 72,
-                height: 72,
-                borderRadius: '50%',
-                background: activePersona.avatarBg,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: 36,
-                boxShadow: '0 8px 24px rgba(0,0,0,0.5)',
-                marginBottom: 16
-              }}
+          <div className="flex flex-row lg:flex-col items-center lg:text-center gap-3.5 lg:gap-0 min-w-0">
+            <div
+              aria-hidden="true"
+              className="w-12 h-12 lg:w-[72px] lg:h-[72px] rounded-full flex items-center justify-center text-2xl lg:text-4xl shadow-lg lg:mb-4 shrink-0"
+              style={{ background: activePersona.avatarBg }}
             >
               {activePersona.icon}
             </div>
 
-            {/* Coach Details */}
-            <h3 className="font-outfit font-900 text-xl text-[#F7EFE4] mb-0.5">{activePersona.name}</h3>
-            <span 
-              className="font-mono text-[10px] uppercase tracking-widest font-700 mb-4"
-              style={{ color: PERSONA_DETAILS[coachPersona] ? PERSONA_DETAILS[coachPersona].color : '#BAA28C' }}
-            >
-              {activePersona.title}
-            </span>
-            <p className="text-xs text-[#BAA28C] leading-relaxed mb-6 border-t border-white/[0.04] pt-4">
-              {activePersona.description}
-            </p>
+            <div className="min-w-0">
+              <h3 className="font-outfit font-900 text-base sm:text-xl text-[#F7EFE4] mb-0.5 truncate">
+                {activePersona.name}
+              </h3>
+              <span
+                className="font-mono text-[11px] uppercase tracking-wider font-700 block lg:mb-4"
+                style={{ color: activePersona.color }}
+              >
+                {activePersona.title}
+              </span>
+              <p className="hidden lg:block text-xs text-[#C9B39E] leading-relaxed mb-6 border-t border-white/[0.06] pt-4">
+                {activePersona.description}
+              </p>
+            </div>
           </div>
 
-          {/* Quick stats panel */}
-          <div className="glass rounded-xl p-4 border border-white/[0.03] bg-black/20">
-            <div className="text-[9px] font-mono font-700 uppercase tracking-wider text-[#7A5E4B] mb-2.5">Coach Details & State</div>
-            <div className="space-y-1.5 font-mono text-[10px] text-[#BAA28C]">
-              <div className="flex justify-between">
+          <div className="hidden lg:block glass rounded-xl p-4 border border-white/[0.05] bg-black/25">
+            <div className="text-[11px] font-mono font-700 uppercase tracking-wider text-[#A68B76] mb-2.5">
+              Coach Details &amp; State
+            </div>
+            <div className="space-y-1.5 font-mono text-xs text-[#C9B39E]">
+              <div className="flex justify-between gap-2">
                 <span>Active Core:</span>
                 <span className="text-[#F7DAC4]">Stockfish 16 + RAG</span>
               </div>
-              <div className="flex justify-between">
+              <div className="flex justify-between gap-2">
                 <span>Persona State:</span>
-                <span style={{ color: PERSONA_DETAILS[coachPersona] ? PERSONA_DETAILS[coachPersona].color : '#BAA28C' }}>Locked-In</span>
+                <span style={{ color: activePersona.color }}>Locked-In</span>
               </div>
-              <div className="flex justify-between">
+              <div className="flex justify-between gap-2">
                 <span>Personal Memory:</span>
                 <span className="text-[#4FAE78]">Active ({games.length} games)</span>
               </div>
             </div>
           </div>
-        </motion.div>
+        </motion.aside>
 
-        {/* Right Column: Immersive Conversational Box */}
-        <motion.div 
-          initial={{ opacity: 0, x: 20 }}
+        {/* Conversational Box */}
+        <motion.div
+          initial={{ opacity: 0, x: 16 }}
           animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.4 }}
-          className="flex-1 glass rounded-2xl flex flex-col overflow-hidden relative"
+          transition={{ duration: 0.35 }}
+          className="flex-1 glass rounded-2xl flex flex-col overflow-hidden relative min-h-[460px] lg:min-h-0"
         >
-          {/* Ambient Glowing Halo */}
-          <div 
-            style={{
-              position: 'absolute',
-              top: -150,
-              right: -150,
-              width: 300,
-              height: 300,
-              borderRadius: '50%',
-              background: 'radial-gradient(circle, rgba(226,125,56,0.06) 0%, rgba(226,125,56,0) 70%)',
-              pointerEvents: 'none'
-            }}
-          />
-
           {/* Messages Log */}
-          <div className="flex-1 overflow-y-auto p-6 space-y-4 pr-3 custom-scrollbar">
+          <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
             <AnimatePresence initial={false}>
               {messages.map(msg => {
                 const isUser = msg.sender === 'user';
+                const msgPersona = PERSONA_DETAILS[msg.personaId] || activePersona;
                 return (
                   <motion.div
                     key={msg.id}
-                    initial={{ opacity: 0, y: 12, scale: 0.98 }}
+                    initial={{ opacity: 0, y: 10, scale: 0.98 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
-                    transition={{ duration: 0.25 }}
-                    style={{
-                      display: 'flex',
-                      justifyContent: isUser ? 'flex-end' : 'flex-start'
-                    }}
+                    transition={{ duration: 0.22 }}
+                    className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}
                   >
-                    <div 
-                      className={`max-w-[80%] rounded-2xl px-5 py-3.5 text-[12.5px] leading-relaxed shadow-lg ${
-                        isUser 
-                          ? 'bg-[#E27D38] text-chess-bg font-600 rounded-tr-sm' 
+                    <div
+                      className={`max-w-[88%] sm:max-w-[80%] rounded-2xl px-4 sm:px-5 py-3.5 text-sm leading-relaxed shadow-lg ${
+                        isUser
+                          ? 'bg-[#E27D38] text-[#0A0805] font-600 rounded-tr-sm'
                           : 'glass rounded-tl-sm border-l-2'
                       }`}
                       style={{
-                        borderLeftColor: !isUser ? (PERSONA_DETAILS[coachPersona]?.color || '#E27D38') : undefined,
-                        background: !isUser ? 'rgba(26,18,14,0.72)' : undefined,
-                        color: !isUser ? '#BAA28C' : undefined
+                        borderLeftColor: !isUser ? msgPersona.color : undefined,
+                        background: !isUser ? 'rgba(26,18,14,0.78)' : undefined,
                       }}
                     >
-                      {/* Coach label */}
                       {!isUser && (
-                        <div 
-                          className="font-mono text-[9px] font-700 uppercase tracking-widest mb-1"
-                          style={{ color: PERSONA_DETAILS[coachPersona]?.color || '#E27D38' }}
+                        <div
+                          className="font-mono text-[11px] font-700 uppercase tracking-wider mb-1"
+                          style={{ color: msgPersona.color }}
                         >
-                          {PERSONA_DETAILS[coachPersona]?.name || 'Coach'}
+                          {msgPersona.name}
                         </div>
                       )}
-                      <p className={isUser ? 'text-[#0a0805]' : 'text-[#F7EFE4]'}>{msg.text}</p>
+                      <p className={isUser ? 'text-[#0A0805] m-0' : 'text-[#F7EFE4] m-0'}>{msg.text}</p>
                     </div>
                   </motion.div>
                 );
               })}
             </AnimatePresence>
 
-            {/* Typing Indicator */}
             {isTyping && (
-              <div className="flex justify-start">
-                <div className="glass rounded-2xl rounded-tl-sm px-5 py-3.5 flex gap-1.5 items-center bg-black/20">
+              <div className="flex justify-start" aria-live="polite" aria-label="Coach is typing">
+                <div className="glass rounded-2xl rounded-tl-sm px-5 py-3.5 flex gap-1.5 items-center bg-black/25">
                   <div className="w-1.5 h-1.5 rounded-full bg-amber animate-pulse" />
                   <div className="w-1.5 h-1.5 rounded-full bg-amber animate-pulse" style={{ animationDelay: '0.2s' }} />
                   <div className="w-1.5 h-1.5 rounded-full bg-amber animate-pulse" style={{ animationDelay: '0.4s' }} />
@@ -373,12 +328,13 @@ export default function CoachView() {
           </div>
 
           {/* Quick Query Shortcuts */}
-          <div className="px-6 py-3 border-t border-white/[0.04] bg-black/10 flex gap-2 flex-wrap shrink-0">
+          <div className="px-4 sm:px-6 py-3 border-t border-white/[0.06] bg-black/15 flex gap-2 flex-wrap shrink-0">
             {PRESET_QUERIES.map((q, idx) => (
               <button
                 key={idx}
+                type="button"
                 onClick={() => handleSend(q.text)}
-                className="glass px-3 py-1.5 rounded-lg text-[10.5px] text-[#BAA28C] hover:text-[#F7EFE4] hover:border-amber/40 hover:bg-amber/[0.03] transition-all cursor-pointer font-mono"
+                className="glass px-3 py-2 min-h-[38px] rounded-lg text-xs text-[#C9B39E] hover:text-[#F7EFE4] hover:border-amber/40 hover:bg-amber/[0.06] transition-all cursor-pointer font-mono"
               >
                 {q.label}
               </button>
@@ -386,30 +342,29 @@ export default function CoachView() {
           </div>
 
           {/* Message Input Box */}
-          <div className="p-4 border-t border-white/[0.06] bg-black/35 flex gap-3 items-center shrink-0">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleSend();
+            }}
+            className="p-3 sm:p-4 border-t border-white/[0.08] bg-black/35 flex flex-col sm:flex-row gap-2.5 sm:gap-3 items-stretch sm:items-center shrink-0"
+          >
             <input
               type="text"
+              aria-label={`Ask ${activePersona.name} a question`}
               value={inputText}
               onChange={e => setInputText(e.target.value)}
-              onKeyDown={e => { if (e.key === 'Enter') handleSend(); }}
               placeholder={`Type a question for ${activePersona.name}…`}
-              className="flex-1 bg-black/40 border border-white/[0.08] rounded-xl px-5 py-3.5 text-sm text-[#F7EFE4] focus:outline-none focus:border-amber/50 placeholder-[#7A5E4B] transition-all"
+              className="flex-1 bg-black/45 border border-white/[0.12] rounded-xl px-4 py-3 min-h-[46px] text-base sm:text-sm text-[#F7EFE4] focus:border-amber/60 placeholder-[#A68B76] transition-all"
             />
             <button
-              onClick={() => handleSend()}
-              className="btn-primary"
-              style={{
-                padding: '12px 24px',
-                borderRadius: 12,
-                height: 46
-              }}
+              type="submit"
+              className="btn-primary !px-6 !min-h-[46px] shrink-0"
             >
               Consult Coach
             </button>
-          </div>
-
+          </form>
         </motion.div>
-
       </div>
     </div>
   );

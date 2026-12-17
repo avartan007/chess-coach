@@ -50,57 +50,20 @@ function FeatureCard({ icon, title, desc, delay }) {
       initial={{ opacity: 0, y: 40 }}
       animate={inView ? { opacity: 1, y: 0 } : {}}
       transition={{ duration: 0.6, delay, ease: [0.22, 1, 0.36, 1] }}
-      className="glass"
-      style={{
-        borderRadius: 16,
-        padding: 32,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 16,
-        cursor: 'default',
-        transition: 'transform 0.3s ease, box-shadow 0.3s ease',
-      }}
+      className="glass rounded-2xl p-6 sm:p-8 flex flex-col gap-4"
       whileHover={{ y: -6, transition: { duration: 0.3, ease: 'easeOut' } }}
     >
-      {/* Icon Box */}
       <div
-        style={{
-          width: 44,
-          height: 44,
-          borderRadius: 10,
-          background: 'rgba(226,125,56,0.10)',
-          border: '1px solid rgba(226,125,56,0.28)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          fontSize: 22,
-          flexShrink: 0,
-        }}
+        aria-hidden="true"
+        className="w-11 h-11 rounded-xl bg-amber/10 border border-amber/30 flex items-center justify-center text-xl shrink-0"
       >
         {icon}
       </div>
 
-      <h3
-        style={{
-          fontFamily: "'Outfit', sans-serif",
-          fontWeight: 700,
-          fontSize: 18,
-          color: '#F7EFE4',
-          margin: 0,
-          letterSpacing: '-0.3px',
-        }}
-      >
+      <h3 className="font-outfit font-700 text-lg text-[#F7EFE4] m-0 tracking-tight">
         {title}
       </h3>
-      <p
-        style={{
-          fontFamily: "'Plus Jakarta Sans', sans-serif",
-          fontSize: 14,
-          color: '#BAA28C',
-          lineHeight: 1.7,
-          margin: 0,
-        }}
-      >
+      <p className="font-jakarta text-sm text-[#C9B39E] leading-relaxed m-0">
         {desc}
       </p>
     </motion.div>
@@ -112,96 +75,35 @@ function PipelineStep({ step, title, desc, icon, delay, isLast }) {
   const inView = useInView(ref, { once: true, margin: '-40px' });
 
   return (
-    <div style={{ display: 'flex', alignItems: 'center', flex: 1 }}>
+    <div className="flex flex-col md:flex-row items-center flex-1 w-full">
       <motion.div
         ref={ref}
         initial={{ opacity: 0, y: 20 }}
         animate={inView ? { opacity: 1, y: 0 } : {}}
         transition={{ duration: 0.55, delay, ease: [0.22, 1, 0.36, 1] }}
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          gap: 12,
-          flex: 1,
-        }}
+        className="flex flex-col items-center gap-3 flex-1"
       >
-        {/* Icon + Step Number */}
-        <div
-          style={{
-            width: 56,
-            height: 56,
-            borderRadius: 14,
-            background: 'rgba(226,125,56,0.08)',
-            border: '1px solid rgba(226,125,56,0.22)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            fontSize: 24,
-            position: 'relative',
-          }}
-        >
-          {icon}
-          <span
-            style={{
-              position: 'absolute',
-              top: -10,
-              left: -10,
-              fontFamily: "'JetBrains Mono', monospace",
-              fontSize: 10,
-              fontWeight: 700,
-              color: '#E27D38',
-              background: 'rgba(10,8,5,0.9)',
-              border: '1px solid rgba(226,125,56,0.3)',
-              borderRadius: 6,
-              padding: '2px 6px',
-              letterSpacing: '1px',
-            }}
-          >
+        <div className="w-14 h-14 rounded-2xl bg-amber/10 border border-amber/25 flex items-center justify-center text-2xl relative">
+          <span aria-hidden="true">{icon}</span>
+          <span className="absolute -top-2.5 -left-2.5 font-mono text-[10px] font-700 text-[#E27D38] bg-[#0A0805]/95 border border-amber/35 rounded-md px-1.5 py-0.5 tracking-wider">
             {step}
           </span>
         </div>
 
-        <div style={{ textAlign: 'center' }}>
-          <div
-            style={{
-              fontFamily: "'Outfit', sans-serif",
-              fontWeight: 700,
-              fontSize: 15,
-              color: '#F7EFE4',
-              marginBottom: 4,
-            }}
-          >
+        <div className="text-center">
+          <div className="font-outfit font-700 text-[15px] text-[#F7EFE4] mb-1">
             {title}
           </div>
-          <div
-            style={{
-              fontFamily: "'Plus Jakarta Sans', sans-serif",
-              fontSize: 12.5,
-              color: '#7A5E4B',
-              lineHeight: 1.5,
-              maxWidth: 160,
-              margin: '0 auto',
-            }}
-          >
+          <div className="font-jakarta text-xs text-[#A68B76] leading-relaxed max-w-[180px] mx-auto">
             {desc}
           </div>
         </div>
       </motion.div>
 
-      {/* Arrow connector */}
       {!isLast && (
         <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            paddingBottom: 36,
-            color: '#E27D38',
-            fontSize: 20,
-            opacity: 0.45,
-            flexShrink: 0,
-            margin: '0 8px',
-          }}
+          aria-hidden="true"
+          className="text-[#E27D38] text-xl opacity-50 shrink-0 my-3 md:my-0 md:mx-2 md:pb-8 rotate-90 md:rotate-0"
         >
           →
         </div>
@@ -210,158 +112,64 @@ function PipelineStep({ step, title, desc, icon, delay, isLast }) {
   );
 }
 
-export default function AnalysisSection({ scrollProgress }) {
+export default function AnalysisSection() {
   const headerRef = useRef(null);
   const headerInView = useInView(headerRef, { once: true, margin: '-80px' });
 
   return (
-    <section
-      style={{
-        width: '100%',
-        position: 'relative',
-        paddingTop: 120,
-        paddingBottom: 120,
-        boxSizing: 'border-box',
-      }}
-    >
-      <div
-        style={{
-          maxWidth: 1280,
-          margin: '0 auto',
-          padding: '0 80px',
-          boxSizing: 'border-box',
-        }}
-      >
+    <section className="w-full relative py-16 sm:py-24 lg:py-28 box-border">
+      <div className="max-w-[1280px] mx-auto px-5 sm:px-10 lg:px-20 box-border">
         {/* Header */}
         <motion.div
           ref={headerRef}
           initial={{ opacity: 0, y: 30 }}
           animate={headerInView ? { opacity: 1, y: 0 } : {}}
           transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
-          style={{ textAlign: 'center', marginBottom: 64 }}
+          className="text-center mb-12 sm:mb-16"
         >
-          <span
-            style={{
-              fontFamily: "'JetBrains Mono', monospace",
-              fontSize: 11,
-              fontWeight: 600,
-              color: '#E27D38',
-              letterSpacing: '3px',
-              textTransform: 'uppercase',
-              display: 'block',
-              marginBottom: 16,
-            }}
-          >
+          <span className="font-mono text-xs font-600 text-[#E27D38] tracking-[2.5px] uppercase block mb-4">
             FEATURE SET
           </span>
-          <h2
-            style={{
-              fontFamily: "'Outfit', sans-serif",
-              fontWeight: 800,
-              fontSize: 44,
-              letterSpacing: '-1.5px',
-              margin: 0,
-              marginBottom: 16,
-            }}
-          >
+          <h2 className="font-outfit font-800 text-3xl sm:text-4xl lg:text-[44px] tracking-tight m-0 mb-4">
             <span className="heading-gradient">
               Engineered to improve your rating
             </span>
           </h2>
-          <p
-            style={{
-              fontFamily: "'Plus Jakarta Sans', sans-serif",
-              fontSize: 16,
-              color: '#BAA28C',
-              lineHeight: 1.7,
-              maxWidth: 560,
-              margin: '0 auto',
-            }}
-          >
+          <p className="font-jakarta text-base text-[#C9B39E] leading-relaxed max-w-[560px] mx-auto">
             Every feature is built around a single goal: turning your actual game
             history into targeted, high-impact training.
           </p>
         </motion.div>
 
         {/* Feature Cards */}
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(3, 1fr)',
-            gap: 24,
-            marginBottom: 72,
-          }}
-        >
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-14 lg:mb-16">
           {FEATURES.map((feat, i) => (
-            <FeatureCard
-              key={feat.title}
-              {...feat}
-              delay={i * 0.15}
-            />
+            <FeatureCard key={feat.title} {...feat} delay={i * 0.12} />
           ))}
         </div>
 
         {/* Pipeline Section */}
-        <div
-          className="glass"
-          style={{
-            borderRadius: 20,
-            padding: '40px 48px',
-          }}
-        >
-          <div style={{ textAlign: 'center', marginBottom: 40 }}>
-            <span
-              style={{
-                fontFamily: "'JetBrains Mono', monospace",
-                fontSize: 10.5,
-                fontWeight: 600,
-                color: '#E27D38',
-                letterSpacing: '2.5px',
-                textTransform: 'uppercase',
-              }}
-            >
+        <div className="glass rounded-[20px] p-6 sm:p-10">
+          <div className="text-center mb-8 sm:mb-10">
+            <span className="font-mono text-xs font-600 text-[#E27D38] tracking-[2.5px] uppercase">
               ANALYSIS PIPELINE
             </span>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'center' }}>
+          <div className="flex flex-col md:flex-row items-center md:items-start justify-center gap-4 md:gap-0">
             {PIPELINE.map((step, i) => (
               <PipelineStep
                 key={step.step}
                 {...step}
-                delay={0.1 + i * 0.15}
+                delay={0.1 + i * 0.12}
                 isLast={i === PIPELINE.length - 1}
               />
             ))}
           </div>
         </div>
 
-        {/* Decorative line */}
-        <div
-          style={{
-            marginTop: 80,
-            height: 1,
-            background:
-              'linear-gradient(90deg, transparent, rgba(226,125,56,0.15) 50%, transparent)',
-          }}
-        />
+        <div className="mt-16 h-px bg-gradient-to-r from-transparent via-amber/20 to-transparent" />
       </div>
-
-      {/* Ambient glow */}
-      <div
-        style={{
-          position: 'absolute',
-          top: '40%',
-          right: 0,
-          width: 400,
-          height: 400,
-          borderRadius: '50%',
-          background:
-            'radial-gradient(circle, rgba(226,125,56,0.04) 0%, transparent 70%)',
-          pointerEvents: 'none',
-          zIndex: -1,
-        }}
-      />
     </section>
   );
 }

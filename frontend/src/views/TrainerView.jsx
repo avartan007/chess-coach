@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import useChessStore from '../store/useChessStore';
 import Board2D from '../components/UI/Board2D';
+import { formatUciMove } from '../api/api';
 
 // ── Simple FEN parser ─────────────────────────────────────
 
@@ -12,7 +13,7 @@ function parseFen(fen) {
     let f = 0;
     for (const ch of row) {
       if (isNaN(ch)) { board[r][f++] = ch; }
-      else { f += parseInt(ch); }
+      else { f += parseInt(ch, 10); }
     }
   });
   return board;
@@ -22,7 +23,7 @@ function getLegalMoves(fen, sq, bestMove = null) {
   const board = parseFen(fen);
   const turn  = fen.split(' ')[1] === 'w' ? 'white' : 'black';
   const file  = sq.charCodeAt(0) - 97;
-  const rank  = 8 - parseInt(sq[1]);
+  const rank  = 8 - parseInt(sq[1], 10);
   const piece = board[rank]?.[file];
   if (!piece) return [];
 
@@ -51,70 +52,74 @@ function getLegalMoves(fen, sq, bestMove = null) {
   if (type === 'p') {
     const dir = turn === 'white' ? -1 : 1;
     const startR = turn === 'white' ? 6 : 1;
-    if (inBounds(rank+dir, file) && !board[rank+dir][file]) {
-      moves.push(toSq(rank+dir, file));
-      if (rank === startR && !board[rank+dir*2]?.[file]) moves.push(toSq(rank+dir*2, file));
+    if (inBounds(rank + dir, file) && !board[rank + dir][file]) {
+      moves.push(toSq(rank + dir, file));
+      if (rank === startR && !board[rank + dir * 2]?.[file]) moves.push(toSq(rank + dir * 2, file));
     }
-    [-1,1].forEach(df => {
-      if (inBounds(rank+dir, file+df) && isOpp(board[rank+dir][file+df]))
-        moves.push(toSq(rank+dir, file+df));
+    [-1, 1].forEach(df => {
+      if (inBounds(rank + dir, file + df) && isOpp(board[rank + dir][file + df]))
+        moves.push(toSq(rank + dir, file + df));
     });
   } else if (type === 'r') {
-    [[-1,0],[1,0],[0,-1],[0,1]].forEach(([dr,df]) => ray(dr,df));
+    [[-1, 0], [1, 0], [0, -1], [0, 1]].forEach(([dr, df]) => ray(dr, df));
   } else if (type === 'b') {
-    [[-1,-1],[-1,1],[1,-1],[1,1]].forEach(([dr,df]) => ray(dr,df));
+    [[-1, -1], [-1, 1], [1, -1], [1, 1]].forEach(([dr, df]) => ray(dr, df));
   } else if (type === 'q') {
-    [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[-1,1],[1,-1],[1,1]].forEach(([dr,df]) => ray(dr,df));
+    [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [-1, 1], [1, -1], [1, 1]].forEach(([dr, df]) => ray(dr, df));
   } else if (type === 'n') {
-    [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]].forEach(([dr,df]) => jump(dr,df));
+    [[-2, -1], [-2, 1], [-1, -2], [-1, 2], [1, -2], [1, 2], [2, -1], [2, 1]].forEach(([dr, df]) => jump(dr, df));
   } else if (type === 'k') {
-    [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]].forEach(([dr,df]) => jump(dr,df));
-    // Support castling
-    if (turn === 'white' && sq === 'e1') {
-      moves.push('g1');
-      moves.push('c1');
-    } else if (turn === 'black' && sq === 'e8') {
-      moves.push('g8');
-      moves.push('c8');
-    }
+    [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]].forEach(([dr, df]) => jump(dr, df));
+    if (turn === 'white' && sq === 'e1') { moves.push('g1', 'c1'); }
+    else if (turn === 'black' && sq === 'e8') { moves.push('g8', 'c8'); }
   }
 
-  // Best move fallback guarantee to prevent any edge cases from locking progress
   if (bestMove && bestMove.startsWith(sq)) {
     const dest = bestMove.slice(2, 4);
-    if (!moves.includes(dest)) {
-      moves.push(dest);
-    }
+    if (!moves.includes(dest)) moves.push(dest);
   }
 
   return moves;
 }
 
-function getBoard(fen) { return parseFen(fen); }
-
 function pieceAt(fen, sq) {
-  const b = getBoard(fen);
+  const b = parseFen(fen);
   const file = sq.charCodeAt(0) - 97;
-  const rank = 8 - parseInt(sq[1]);
+  const rank = 8 - parseInt(sq[1], 10);
   return b[rank]?.[file] ?? null;
 }
 
 // ── Result badge ───────────────────────────────────────────
 
-function ResultBadge({ chosen, best, revealed }) {
-  if (!revealed || !chosen) return null;
-  const ok = chosen === best;
+function ResultBadge({ chosen, pos, revealed }) {
+  if (!revealed || !chosen || !pos) return null;
+  const ok = chosen === pos.best;
+  const bestLabel = pos.bestLabel || formatUciMove(pos.best, pos.fen);
+  const chosenLabel = formatUciMove(chosen, pos.fen);
+
   return (
     <motion.div
-      initial={{ opacity: 0, scale: 0.8, y: -10 }}
+      role="status"
+      aria-live="polite"
+      initial={{ opacity: 0, scale: 0.92, y: -8 }}
       animate={{ opacity: 1, scale: 1, y: 0 }}
-      className={`flex items-center gap-2 px-4 py-3 rounded-xl border text-sm font-700
-        ${ok
-          ? 'bg-[rgba(79,174,120,0.1)] border-[rgba(79,174,120,0.3)] text-[#4FAE78]'
-          : 'bg-[rgba(184,60,36,0.1)] border-[rgba(184,60,36,0.3)] text-[#B83C24]'}`}
+      className={`flex flex-col gap-1 px-4 py-3 rounded-xl border text-sm max-w-[496px] w-full ${
+        ok
+          ? 'bg-[rgba(79,174,120,0.12)] border-[rgba(79,174,120,0.35)] text-[#4FAE78]'
+          : 'bg-[rgba(232,106,80,0.12)] border-[rgba(232,106,80,0.35)] text-[#F39682]'
+      }`}
     >
-      <span className="text-xl">{ok ? '✓' : '✗'}</span>
-      {ok ? 'Correct! Best move found.' : `Incorrect. Engine plays: ${best.toUpperCase()}`}
+      <div className="flex items-center gap-2 font-700">
+        <span className="text-lg" aria-hidden="true">{ok ? '✓' : '✗'}</span>
+        <span>
+          {ok ? `Correct! ${bestLabel} is the best move.` : `You played ${chosenLabel}. Best move: ${bestLabel}`}
+        </span>
+      </div>
+      {pos.explain && (
+        <p className="text-xs text-[#C9B39E] m-0 pl-6 leading-relaxed">
+          {pos.explain}
+        </p>
+      )}
     </motion.div>
   );
 }
@@ -123,27 +128,29 @@ function ResultBadge({ chosen, best, revealed }) {
 
 function PositionMeta({ pos }) {
   if (!pos) return null;
+  const playedLabel = pos.playedLabel || formatUciMove(pos.played, pos.fen);
+
   return (
     <div className="glass rounded-2xl p-5 flex flex-col gap-3">
-      <div className="text-[10px] font-mono uppercase tracking-[1.8px] text-[#7A5E4B]">Position Details</div>
+      <div className="text-xs font-mono uppercase tracking-[1.6px] text-[#A68B76]">Position Details</div>
 
       <div className="flex flex-col gap-2">
         {[
-          { label: 'Phase',        val: pos.phase || 'Unknown', color: '#BAA28C' },
-          { label: 'Move',         val: `#${pos.move}`,          color: '#F7DAC4' },
-          { label: 'CP Loss',      val: `−${pos.cp || '?'} cp`, color: '#B83C24' },
-          { label: 'Game',         val: pos.glabel || 'Unknown', color: '#BAA28C' },
+          { label: 'Phase',   val: pos.phase || 'Unknown', color: '#C9B39E' },
+          { label: 'Move',    val: `#${pos.move}`,         color: '#F7DAC4' },
+          { label: 'CP Loss', val: `−${pos.cp || '?'} cp`, color: '#E86A50' },
+          { label: 'Game',    val: pos.glabel || 'Unknown', color: '#C9B39E' },
         ].map(({ label, val, color }) => (
-          <div key={label} className="flex items-center justify-between border-b border-white/[0.03] pb-2">
-            <span className="text-[11px] text-[#7A5E4B]">{label}</span>
-            <span className="text-[12px] font-600" style={{ color }}>{val}</span>
+          <div key={label} className="flex items-center justify-between border-b border-white/[0.05] pb-2">
+            <span className="text-xs text-[#A68B76]">{label}</span>
+            <span className="text-xs font-600 capitalize" style={{ color }}>{val}</span>
           </div>
         ))}
       </div>
 
-      <div className="glass rounded-xl p-3 border-l-2 border-[#D6872A]">
-        <div className="text-[10px] text-[#7A5E4B] mb-1">Your move played</div>
-        <div className="font-mono text-sm font-700 text-[#D6872A]">{pos.played?.toUpperCase() || '—'}</div>
+      <div className="glass rounded-xl p-3 border-l-2 border-[#E09A42]">
+        <div className="text-xs text-[#A68B76] mb-1">Your blunder in-game</div>
+        <div className="font-mono text-sm font-700 text-[#E09A42]">{playedLabel}</div>
       </div>
     </div>
   );
@@ -161,24 +168,19 @@ function TrainerBoard({ pos }) {
 
   const handleClick = (sq) => {
     if (trainerRevealed) return;
-    const board = getBoard(pos.fen);
+    const board = parseFen(pos.fen);
     const file  = sq.charCodeAt(0) - 97;
-    const rank  = 8 - parseInt(sq[1]);
+    const rank  = 8 - parseInt(sq[1], 10);
     const piece = board[rank]?.[file];
     const turn  = pos.fen.split(' ')[1];
 
     if (trainerSel) {
       if (trainerHints.includes(sq)) {
         let uci = trainerSel + sq;
-        // Check for promotion (pawn moving to rank 8 or 1)
         const activePiece = pieceAt(pos.fen, trainerSel);
         if (activePiece && activePiece.toLowerCase() === 'p') {
           if (sq[1] === '8' || sq[1] === '1') {
-            if (pos.best && pos.best.length === 5) {
-              uci += pos.best[4]; // append promotion char (e.g. q, r, b, n)
-            } else {
-              uci += 'q'; // fallback to queen
-            }
+            uci += (pos.best && pos.best.length === 5) ? pos.best[4] : 'q';
           }
         }
         submitTrainerMove(uci);
@@ -199,12 +201,10 @@ function TrainerBoard({ pos }) {
     setTrainerSel(null, []);
   };
 
-  const bestFrom = trainerRevealed ? pos.best?.slice(0,2) : undefined;
-  const bestTo   = trainerRevealed ? pos.best?.slice(2,4) : undefined;
-  const hlFrom   = trainerChosen ? trainerChosen.slice(0,2) : undefined;
-  const hlTo     = trainerChosen ? trainerChosen.slice(2,4) : undefined;
-
-  // Flip board if it's black's turn to play
+  const bestFrom = trainerRevealed ? pos.best?.slice(0, 2) : undefined;
+  const bestTo   = trainerRevealed ? pos.best?.slice(2, 4) : undefined;
+  const hlFrom   = trainerChosen ? trainerChosen.slice(0, 2) : undefined;
+  const hlTo     = trainerChosen ? trainerChosen.slice(2, 4) : undefined;
   const isBlackTurn = pos.fen.split(' ')[1] === 'b';
 
   return (
@@ -226,7 +226,7 @@ function TrainerBoard({ pos }) {
 
 export default function TrainerView() {
   const {
-    positions, trainerIdx, trainerRevealed, trainerChosen, trainerScore, trainerDone,
+    positions, trainerIdx, trainerRevealed, trainerChosen, trainerScore, trainerDone, trainerRevealedSet,
     revealTrainer, navTrainer, setTrainerIdx, resetTrainer,
   } = useChessStore();
 
@@ -235,179 +235,187 @@ export default function TrainerView() {
   const solvedCount = trainerDone.size;
   const pct = total > 0 ? Math.round((solvedCount / total) * 100) : 0;
 
-  // Group positions into roadmap weeks (locked stages)
+  // All stages unlocked for learner flexibility; clearly show Solved vs Revealed vs Unplayed
   const weeks = useMemo(() => {
     const list = [];
     let wIdx = 1;
     for (let i = 0; i < total; i += 5) {
       const items = positions.slice(i, i + 5).map((p, subIdx) => {
         const globalIdx = i + subIdx;
-        const isSolved = trainerDone.has(globalIdx);
-        const isUnlocked = globalIdx === 0 || trainerDone.has(globalIdx - 1);
         return {
           ...p,
           globalIdx,
           stage: globalIdx + 1,
-          isSolved,
-          isUnlocked,
+          isSolved: trainerDone.has(globalIdx),
+          isPeeked: !trainerDone.has(globalIdx) && trainerRevealedSet.has(globalIdx),
         };
       });
-      
+
       let title = 'Defensive Basics';
       if (wIdx === 2) title = 'Tactical Coordination';
       else if (wIdx >= 3) title = 'Advanced Calculation';
-      
-      list.push({
-        num: wIdx,
-        title,
-        items
-      });
+
+      list.push({ num: wIdx, title, items });
       wIdx++;
     }
     return list;
-  }, [positions, total, trainerDone]);
+  }, [positions, total, trainerDone, trainerRevealedSet]);
 
   if (!pos) return (
-    <div className="flex items-center justify-center h-full text-[#7A5E4B] font-mono text-sm">
+    <div className="flex items-center justify-center min-h-[60vh] text-[#A68B76] font-mono text-sm px-4 text-center">
       No blunder positions available. Please analyze your games first.
     </div>
   );
 
+  const bestLabel = pos.bestLabel || formatUciMove(pos.best, pos.fen);
+
   return (
-    <div className="flex h-full overflow-hidden">
-      {/* Left sidebar: Progression-based Adaptive Roadmap */}
-      <div className="w-64 shrink-0 border-r border-white/[0.06] flex flex-col">
-        <div className="px-5 py-4 border-b border-white/[0.06] shrink-0">
-          <div className="text-[10px] font-mono uppercase tracking-[1.8px] text-[#7A5E4B] mb-2 font-700">Adaptive Roadmap</div>
-          <div className="h-1 bg-white/[0.06] rounded-full overflow-hidden">
-            <div className="h-full bg-amber rounded-full" style={{ width: `${pct}%` }} />
+    <div className="flex flex-col lg:flex-row lg:h-full lg:overflow-hidden">
+      {/* Left sidebar: Adaptive Roadmap */}
+      <aside className="w-full lg:w-60 xl:w-64 shrink-0 border-b lg:border-b-0 lg:border-r border-white/[0.08] flex flex-col">
+        <div className="px-4 sm:px-5 py-4 border-b border-white/[0.08] shrink-0">
+          <div className="text-xs font-mono uppercase tracking-[1.6px] text-[#A68B76] mb-2 font-700">Adaptive Roadmap</div>
+          <div className="h-1.5 bg-white/[0.08] rounded-full overflow-hidden">
+            <div className="h-full bg-amber rounded-full transition-all" style={{ width: `${pct}%` }} />
           </div>
-          <div className="flex justify-between text-[9px] text-[#7A5E4B] mt-1.5 font-mono">
-            <span>STAGE PROGRESS</span>
-            <span>{solvedCount} / {total} SOLVED</span>
+          <div className="flex justify-between text-[11px] text-[#A68B76] mt-1.5 font-mono">
+            <span>SOLVED</span>
+            <span>{solvedCount} / {total}</span>
           </div>
         </div>
 
         {/* Roadmap Stages list */}
-        <div className="overflow-y-auto flex-1 px-2 py-3 flex flex-col gap-4">
-          {weeks.map(week => {
-            const isWeekUnlocked = week.items.some(item => item.isUnlocked);
-            return (
-              <div key={week.num} className="flex flex-col gap-1.5" style={{ opacity: isWeekUnlocked ? 1 : 0.4 }}>
-                <div className="px-3 text-[10px] font-mono uppercase tracking-[1px] text-[#7A5E4B] flex justify-between">
-                  <span>Week {week.num}: {week.title}</span>
-                  {!isWeekUnlocked && <span>🔒</span>}
-                </div>
-                
-                <div className="flex flex-col gap-1">
-                  {week.items.map(item => (
-                    <button
-                      key={item.globalIdx}
-                      disabled={!item.isUnlocked}
-                      onClick={() => setTrainerIdx(item.globalIdx)}
-                      className={`w-full text-left px-3 py-2.5 rounded-xl border transition-all text-[11.5px] flex items-center justify-between
-                        ${item.globalIdx === trainerIdx
-                          ? 'bg-amber/[0.08] border-amber/40 text-amber font-700 shadow-sm'
-                          : item.isSolved
-                            ? 'bg-[rgba(79,174,120,0.03)] border-[rgba(79,174,120,0.12)] text-[#4FAE78] hover:bg-[rgba(79,174,120,0.06)]'
-                            : item.isUnlocked
-                              ? 'bg-white/[0.01] border-white/[0.04] text-[#BAA28C] hover:bg-white/[0.03] hover:border-white/[0.08]'
-                              : 'bg-black/10 border-transparent text-[#7A5E4B] cursor-not-allowed'}`}
-                    >
-                      <div className="flex flex-col">
-                        <span className="font-mono text-[10px] font-700">STAGE {item.stage}</span>
-                        <span className="text-[9.5px] text-[#7A5E4B] mt-0.5">Move {item.move} · −{item.cp}cp</span>
-                      </div>
-                      
-                      <div style={{ fontSize: 13 }}>
-                        {item.isSolved ? '✓' : !item.isUnlocked ? '🔒' : '○'}
-                      </div>
-                    </button>
-                  ))}
-                </div>
+        <div className="overflow-x-auto lg:overflow-y-auto lg:flex-1 px-3 py-3 flex lg:flex-col gap-3">
+          {weeks.map(week => (
+            <div key={week.num} className="flex lg:flex-col gap-2 shrink-0">
+              <div className="hidden lg:flex px-2 text-[11px] font-mono uppercase tracking-wider text-[#A68B76] justify-between">
+                <span>Week {week.num}: {week.title}</span>
               </div>
-            );
-          })}
+
+              <div className="flex lg:flex-col gap-1.5">
+                {week.items.map(item => (
+                  <button
+                    key={item.globalIdx}
+                    type="button"
+                    onClick={() => setTrainerIdx(item.globalIdx)}
+                    className={`min-w-[140px] lg:min-w-0 lg:w-full text-left px-3 py-2.5 min-h-[48px] rounded-xl border transition-all text-xs flex items-center justify-between gap-2 cursor-pointer ${
+                      item.globalIdx === trainerIdx
+                        ? 'bg-amber/[0.12] border-amber/45 text-amber font-700 shadow-sm'
+                        : item.isSolved
+                          ? 'bg-[rgba(79,174,120,0.06)] border-[rgba(79,174,120,0.22)] text-[#4FAE78] hover:bg-[rgba(79,174,120,0.12)]'
+                          : item.isPeeked
+                            ? 'bg-[rgba(224,154,66,0.06)] border-[rgba(224,154,66,0.22)] text-[#E09A42]'
+                            : 'bg-white/[0.02] border-white/[0.06] text-[#C9B39E] hover:bg-white/[0.05]'
+                    }`}
+                  >
+                    <div className="flex flex-col">
+                      <span className="font-mono text-xs font-700">STAGE {item.stage}</span>
+                      <span className="text-[11px] text-[#A68B76] mt-0.5">Move {item.move} · −{item.cp}cp</span>
+                    </div>
+
+                    <span className="text-sm" aria-label={item.isSolved ? 'Solved' : item.isPeeked ? 'Revealed' : 'Unplayed'}>
+                      {item.isSolved ? '✓' : item.isPeeked ? '👁' : '○'}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
         </div>
 
         {/* Score */}
-        <div className="shrink-0 p-4 border-t border-white/[0.06] bg-black/10">
-          <div className="text-[10px] font-mono uppercase tracking-[1.5px] text-[#7A5E4B] mb-2">Session Score</div>
+        <div className="hidden lg:block shrink-0 p-4 border-t border-white/[0.08] bg-black/15">
+          <div className="text-xs font-mono uppercase tracking-[1.5px] text-[#A68B76] mb-1.5">Session Score</div>
           <div className="flex items-baseline gap-1">
             <span className="font-mono text-2xl font-700 text-[#4FAE78]">{trainerScore.c}</span>
-            <span className="font-mono text-sm text-[#7A5E4B]">/ {trainerScore.t}</span>
+            <span className="font-mono text-sm text-[#A68B76]">/ {trainerScore.t}</span>
           </div>
           {trainerScore.t > 0 && (
-            <div className="text-[11px] text-amber mt-1 font-mono">
+            <div className="text-xs text-amber mt-1 font-mono">
               {Math.round((trainerScore.c / trainerScore.t) * 100)}% accuracy
             </div>
           )}
         </div>
-      </div>
+      </aside>
 
       {/* Center: Board */}
-      <div className="flex-1 flex flex-col items-center justify-center gap-5 p-8 overflow-hidden">
-        {/* Instruction */}
+      <div className="flex-1 flex flex-col items-center justify-center gap-4 p-4 sm:p-6 min-w-0 lg:overflow-y-auto">
         <AnimatePresence mode="wait">
           <motion.div
             key={`instr-${trainerIdx}-${trainerRevealed}`}
-            initial={{ opacity: 0, y: -10 }}
+            initial={{ opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 10 }}
-            className="glass rounded-2xl px-6 py-4 text-center max-w-sm"
+            exit={{ opacity: 0, y: 8 }}
+            className="glass rounded-2xl px-5 py-3.5 text-center max-w-[496px] w-full"
           >
             {trainerRevealed ? (
               <div>
-                <div className="text-[11px] font-mono text-[#7A5E4B] mb-1 uppercase tracking-wider">Engine Solution</div>
-                <div className="font-mono text-amber font-700 text-lg">
-                  {pos.best?.toUpperCase()} — {pos.explain || 'Best continuation'}
+                <div className="text-xs font-mono text-[#A68B76] mb-1 uppercase tracking-wider">Engine Solution</div>
+                <div className="font-mono text-amber font-700 text-base sm:text-lg mb-1">
+                  {bestLabel}
                 </div>
+                <p className="text-xs text-[#C9B39E] m-0 leading-relaxed">{pos.explain}</p>
               </div>
             ) : (
               <div>
-                <div className="text-[11px] font-mono text-[#7A5E4B] mb-1 uppercase tracking-wider">Find the Best Move</div>
-                <div className="text-sm text-[#BAA28C]">
-                  {pos.fen?.split(' ')[1] === 'w' ? '⬜ White' : '⬛ Black'} to play — {pos.phase} position
+                <div className="text-xs font-mono text-[#A68B76] mb-1 uppercase tracking-wider">Find the Best Move</div>
+                <div className="text-sm text-[#F7EFE4]">
+                  {pos.fen?.split(' ')[1] === 'w' ? '⬜ White' : '⬛ Black'} to play — <span className="capitalize">{pos.phase}</span> position
                 </div>
               </div>
             )}
           </motion.div>
         </AnimatePresence>
 
-        {/* Board */}
-        <TrainerBoard pos={pos} />
+        {/* Responsive Fluid Board */}
+        <div className="w-full max-w-[496px]">
+          <TrainerBoard pos={pos} />
+        </div>
 
         {/* Result badge */}
-        <ResultBadge chosen={trainerChosen} best={pos.best} revealed={trainerRevealed} />
+        <ResultBadge chosen={trainerChosen} pos={pos} revealed={trainerRevealed} />
       </div>
 
       {/* Right panel: metadata + controls */}
-      <div className="w-72 shrink-0 border-l border-white/[0.06] flex flex-col gap-4 p-5 overflow-y-auto">
-        {/* Position info */}
+      <aside className="w-full lg:w-64 xl:w-72 shrink-0 border-t lg:border-t-0 lg:border-l border-white/[0.08] flex flex-col gap-4 p-4 sm:p-5 lg:overflow-y-auto">
         <PositionMeta pos={pos} />
 
         {/* Controls */}
         <div className="flex flex-col gap-3">
           {!trainerRevealed ? (
-            <button onClick={revealTrainer}
-              className="btn-secondary w-full text-center">
+            <button
+              type="button"
+              onClick={revealTrainer}
+              className="btn-secondary w-full text-center"
+            >
               💡 Show Best Move
             </button>
           ) : (
             trainerChosen !== pos.best && (
-              <button onClick={resetTrainer}
-                className="btn-secondary w-full text-center border-amber/30 hover:border-amber/60">
+              <button
+                type="button"
+                onClick={resetTrainer}
+                className="btn-secondary w-full text-center border-amber/35 hover:border-amber/65"
+              >
                 🔄 Try Again
               </button>
             )
           )}
           <div className="flex gap-2">
-            <button onClick={() => navTrainer(-1)} disabled={trainerIdx === 0}
-              className="flex-1 glass rounded-xl py-3 text-sm font-700 text-[#BAA28C] hover:text-amber hover:border-amber/30 transition-all disabled:opacity-30 disabled:cursor-not-allowed">
+            <button
+              type="button"
+              onClick={() => navTrainer(-1)}
+              disabled={trainerIdx === 0}
+              className="flex-1 glass rounded-xl py-3 min-h-[44px] text-sm font-700 text-[#C9B39E] hover:text-amber hover:border-amber/35 transition-all disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+            >
               ← Prev
             </button>
-            <button onClick={() => navTrainer(1)} disabled={trainerIdx >= total - 1 || !trainerDone.has(trainerIdx)}
-              className="flex-1 btn-primary rounded-xl py-3 text-sm disabled:opacity-30 disabled:cursor-not-allowed disabled:transform-none">
+            <button
+              type="button"
+              onClick={() => navTrainer(1)}
+              disabled={trainerIdx >= total - 1}
+              className="flex-1 btn-primary rounded-xl py-3 min-h-[44px] text-sm disabled:opacity-35 disabled:cursor-not-allowed disabled:transform-none"
+            >
               Next →
             </button>
           </div>
@@ -415,13 +423,13 @@ export default function TrainerView() {
 
         {/* Progress */}
         <div className="glass rounded-2xl p-4">
-          <div className="text-[10px] font-mono uppercase tracking-[1.5px] text-[#7A5E4B] mb-3">Progress</div>
+          <div className="text-xs font-mono uppercase tracking-[1.5px] text-[#A68B76] mb-3">Progress</div>
           <div className="flex flex-col gap-2">
             <div className="flex justify-between text-xs">
-              <span className="text-[#BAA28C]">Total Stages</span>
+              <span className="text-[#C9B39E]">Current Stage</span>
               <span className="font-mono text-[#F7DAC4]">{trainerIdx + 1}/{total}</span>
             </div>
-            <div className="h-2 bg-white/[0.04] rounded-full overflow-hidden">
+            <div className="h-2 bg-white/[0.06] rounded-full overflow-hidden">
               <motion.div
                 className="h-full bg-amber rounded-full"
                 animate={{ width: `${pct}%` }}
@@ -429,14 +437,14 @@ export default function TrainerView() {
               />
             </div>
             <div className="flex justify-between text-xs">
-              <span className="text-[#BAA28C]">Solve Rate</span>
-              <span className={`font-mono font-700 ${trainerScore.t > 0 && trainerScore.c/trainerScore.t >= 0.7 ? 'text-[#4FAE78]' : 'text-[#D6872A]'}`}>
-                {trainerScore.t > 0 ? `${Math.round((trainerScore.c/trainerScore.t)*100)}%` : '—'}
+              <span className="text-[#C9B39E]">Solve Rate</span>
+              <span className={`font-mono font-700 ${trainerScore.t > 0 && trainerScore.c / trainerScore.t >= 0.7 ? 'text-[#4FAE78]' : 'text-[#E09A42]'}`}>
+                {trainerScore.t > 0 ? `${Math.round((trainerScore.c / trainerScore.t) * 100)}%` : '—'}
               </span>
             </div>
           </div>
         </div>
-      </div>
+      </aside>
     </div>
   );
 }

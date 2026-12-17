@@ -15,50 +15,13 @@ const STATS = [
 
 export default function HeroSection({ scrollProgress, onStart }) {
   return (
-    <section
-      style={{
-        minHeight: '100vh',
-        width: '100%',
-        position: 'relative',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingTop: 64, // navbar offset
-        boxSizing: 'border-box',
-      }}
-    >
-      <div
-        style={{
-          maxWidth: 1280,
-          width: '100%',
-          margin: '0 auto',
-          padding: '0 80px',
-          paddingTop: 80,
-          paddingBottom: 80,
-          display: 'grid',
-          gridTemplateColumns: '1fr 1fr',
-          gap: 72,
-          alignItems: 'center',
-          boxSizing: 'border-box',
-        }}
-      >
+    <section className="min-h-screen w-full relative flex items-center justify-center pt-16 box-border">
+      <div className="max-w-[1280px] w-full mx-auto px-5 sm:px-10 lg:px-20 py-12 sm:py-16 lg:py-20 grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-16 items-center box-border">
         {/* ── Left Column: Text ── */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
+        <div className="flex flex-col min-w-0">
           {/* Label */}
           <motion.div {...fadeUp(0)}>
-            <span
-              style={{
-                fontFamily: "'JetBrains Mono', monospace",
-                fontSize: 11,
-                fontWeight: 600,
-                color: '#E27D38',
-                letterSpacing: '3px',
-                textTransform: 'uppercase',
-                display: 'inline-block',
-                marginBottom: 20,
-                opacity: 0.9,
-              }}
-            >
+            <span className="font-mono text-xs font-600 text-[#E27D38] tracking-[2.5px] uppercase inline-block mb-4 opacity-95">
               AI-POWERED CHESS ANALYSIS
             </span>
           </motion.div>
@@ -66,15 +29,7 @@ export default function HeroSection({ scrollProgress, onStart }) {
           {/* H1 */}
           <motion.h1
             {...fadeUp(0.15)}
-            style={{
-              fontFamily: "'Outfit', sans-serif",
-              fontWeight: 900,
-              fontSize: 62,
-              lineHeight: 1.05,
-              letterSpacing: '-2px',
-              margin: 0,
-              marginBottom: 24,
-            }}
+            className="font-outfit font-900 text-4xl sm:text-5xl lg:text-[62px] leading-[1.06] tracking-[-1.5px] lg:tracking-[-2px] m-0 mb-5"
           >
             <span className="heading-gradient">
               Master your chess blindspots.
@@ -84,15 +39,7 @@ export default function HeroSection({ scrollProgress, onStart }) {
           {/* Subtext */}
           <motion.p
             {...fadeUp(0.3)}
-            style={{
-              fontFamily: "'Plus Jakarta Sans', sans-serif",
-              fontSize: 16,
-              color: '#BAA28C',
-              lineHeight: 1.75,
-              margin: 0,
-              marginBottom: 36,
-              maxWidth: 520,
-            }}
+            className="font-jakarta text-base text-[#C9B39E] leading-[1.75] m-0 mb-8 max-w-[520px]"
           >
             Chess Coach extracts your recent matches from Chess.com, analyzes
             every move with depth-14 Stockfish, and builds personalized training
@@ -102,36 +49,14 @@ export default function HeroSection({ scrollProgress, onStart }) {
           {/* Stats Row */}
           <motion.div
             {...fadeUp(0.45)}
-            style={{
-              display: 'flex',
-              gap: 32,
-              marginBottom: 48,
-            }}
+            className="flex flex-wrap gap-6 sm:gap-8 mb-8 lg:mb-12"
           >
             {STATS.map(stat => (
-              <div key={stat.label} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <span
-                  style={{
-                    fontFamily: "'JetBrains Mono', monospace",
-                    fontSize: 22,
-                    fontWeight: 700,
-                    color: '#F7EFE4',
-                    letterSpacing: '-0.5px',
-                    lineHeight: 1,
-                  }}
-                >
+              <div key={stat.label} className="flex flex-col gap-1">
+                <span className="font-mono text-xl sm:text-[22px] font-700 text-[#F7EFE4] tracking-tight leading-none">
                   {stat.value}
                 </span>
-                <span
-                  style={{
-                    fontFamily: "'JetBrains Mono', monospace",
-                    fontSize: 9.5,
-                    fontWeight: 600,
-                    color: '#E27D38',
-                    letterSpacing: '2px',
-                    textTransform: 'uppercase',
-                  }}
-                >
+                <span className="font-mono text-[10px] font-600 text-[#E27D38] tracking-[2px] uppercase">
                   {stat.label}
                 </span>
               </div>
@@ -139,47 +64,26 @@ export default function HeroSection({ scrollProgress, onStart }) {
           </motion.div>
 
           {/* Separator */}
-          <div
-            style={{
-              width: 48,
-              height: 1,
-              background: 'rgba(226,125,56,0.25)',
-              marginBottom: 32,
-            }}
-          />
+          <div className="hidden lg:block w-12 h-px bg-amber/25 mb-8" />
 
           {/* Scroll hint */}
           <motion.div
             initial={{ opacity: 0 }}
-            animate={{ opacity: [0.4, 0.9, 0.4] }}
+            animate={{ opacity: [0.55, 1, 0.55] }}
             transition={{ duration: 2.5, repeat: Infinity, ease: 'easeInOut', delay: 1.2 }}
-            style={{
-              fontFamily: "'Plus Jakarta Sans', sans-serif",
-              fontSize: 12,
-              color: '#E27D38',
-              letterSpacing: '0.5px',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-            }}
+            className="hidden lg:flex font-jakarta text-xs text-[#E27D38] tracking-wide items-center gap-1.5"
           >
             ↓ Scroll to watch the game unfold
           </motion.div>
         </div>
 
         {/* ── Right Column: Setup Card ── */}
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'center',
-            alignItems: 'center',
-          }}
-        >
+        <div className="flex justify-center items-center w-full min-w-0">
           <motion.div
             initial={{ opacity: 0, scale: 0.96, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             transition={{ duration: 0.7, delay: 0.2, ease: [0.22, 1, 0.36, 1] }}
-            style={{ width: '100%', maxWidth: 440 }}
+            className="w-full max-w-[440px]"
           >
             <SetupCard onStart={onStart} />
           </motion.div>
@@ -188,16 +92,17 @@ export default function HeroSection({ scrollProgress, onStart }) {
 
       {/* Subtle ambient glow */}
       <div
+        aria-hidden="true"
+        className="pointer-events-none"
         style={{
           position: 'absolute',
           top: '30%',
           left: '50%',
           transform: 'translateX(-50%)',
-          width: 600,
+          width: 'min(600px, 90vw)',
           height: 300,
           borderRadius: '50%',
           background: 'radial-gradient(ellipse, rgba(226,125,56,0.05) 0%, transparent 70%)',
-          pointerEvents: 'none',
           zIndex: -1,
         }}
       />

@@ -1,41 +1,34 @@
-import React, { useMemo } from 'react';
-import { motion } from 'framer-motion';
+import React from 'react';
 import useChessStore from '../store/useChessStore';
 import Board2D from '../components/UI/Board2D';
 import EvalBar from '../components/UI/EvalBar';
 
-// ── Chess move helpers ─────────────────────────────────────
+// ── Classification helpers (WCAG 2.2 AA contrast compliant) ─
 
-function parseFen(fen) {
-  const rows = fen.split(' ')[0].split('/');
-  const board = Array(8).fill(null).map(() => Array(8).fill(null));
-  rows.forEach((row, r) => {
-    let f = 0;
-    for (const ch of row) {
-      if (isNaN(ch)) { board[r][f++] = ch; }
-      else { f += parseInt(ch); }
-    }
-  });
-  return board;
-}
-
-// ── Classification helpers ─────────────────────────────────
-
-const CLS_ICON  = { brilliant:'★', best:'!', excellent:'✓', good:'▸', book:'⊞', inaccuracy:'≈', mistake:'?', blunder:'??' };
-const CLS_COLOR = { brilliant:'#3CB8C4', best:'#4FAE78', excellent:'#538EC9', good:'#a08060', book:'#5a3e2e', inaccuracy:'#538EC9', mistake:'#D6872A', blunder:'#B83C24' };
+const CLS_ICON  = { brilliant: '★', best: '!', excellent: '✓', good: '▸', book: '⊞', inaccuracy: '≈', mistake: '?', blunder: '??' };
+const CLS_COLOR = {
+  brilliant: '#4DC7D3',
+  best: '#4FAE78',
+  excellent: '#6BA3DC',
+  good: '#C9B39E',
+  book: '#9E826E',
+  inaccuracy: '#6BA3DC',
+  mistake: '#E09A42',
+  blunder: '#E86A50',
+};
 
 const PERSONA_NAMES = {
   grandmaster: '👑 Grandmaster',
   demon: '👹 Tactical Demon',
   teacher: '🧘 Calm Teacher',
-  brutal: '💀 Brutal Analyzer'
+  brutal: '💀 Brutal Analyzer',
 };
 
 const PERSONA_COLORS = {
   grandmaster: '#F7DAC4',
-  demon: '#B83C24',
+  demon: '#E86A50',
   teacher: '#4FAE78',
-  brutal: '#BAA28C'
+  brutal: '#C9B39E',
 };
 
 function getCoachMoveInsight(m, persona) {
@@ -43,7 +36,7 @@ function getCoachMoveInsight(m, persona) {
   const cls = m.cls;
   const san = m.san;
   const cp = m.cp || 0;
-  
+
   if (cls === 'blunder') {
     switch (persona) {
       case 'demon': return `Absolute tactical collapse! You hung ${san} and completely threw away the position! You must hunt down active threats, not gift yours away!`;
@@ -69,8 +62,7 @@ function getCoachMoveInsight(m, persona) {
       default: return `Superb structural execution with ${san}. You calculated the absolute best forcing PV continuation.`;
     }
   }
-  
-  // default best/excellent/good/book
+
   switch (persona) {
     case 'demon': return `Solid pacing. Move ${san} maintains pressure on their camp. Keep hunting!`;
     case 'teacher': return `Very nice. Move ${san} develops our pieces and maintains healthy structural coordination.`;
@@ -89,37 +81,39 @@ function MoveList({ moves, activeMoveIdx, onSelect }) {
   }
 
   return (
-    <div className="flex-1 overflow-y-auto px-3 py-2">
+    <div className="flex-1 overflow-y-auto px-2.5 py-2">
       {rows.map(({ n, w, b }) => (
-        <div key={n} className="flex items-center gap-1 py-0.5 hover:bg-white/[0.01] rounded">
-          <span className="w-8 text-[10px] font-mono text-[#7A5E4B] shrink-0">{n}.</span>
+        <div key={n} className="flex items-center gap-1 py-0.5 hover:bg-white/[0.02] rounded">
+          <span className="w-7 text-xs font-mono text-[#A68B76] shrink-0">{n}.</span>
           {[w, b].map((m, j) => {
             if (!m) return <span key={j} className="flex-1" />;
             const idx = (n - 1) * 2 + j;
             const isActive = idx === activeMoveIdx;
             const cls = m.cls;
-            
-            let color = '#F7EFE4';
+
+            let color = '#0A0805';
             if (!isActive) {
-              if (m.imb) color = '#3CB8C4'; // Missed Brilliancy cyan
-              else if (cls) color = CLS_COLOR[cls];
+              if (m.imb) color = '#4DC7D3';
+              else if (cls) color = CLS_COLOR[cls] || '#F7EFE4';
+              else color = '#F7EFE4';
             }
 
             return (
               <button
                 key={j}
+                type="button"
                 onClick={() => onSelect(idx)}
-                className={`flex-1 text-left px-2 py-1 rounded text-[11px] font-mono transition-all truncate ${
+                className={`flex-1 text-left px-2 py-2 min-h-[36px] rounded text-xs font-mono transition-all truncate cursor-pointer border-0 ${
                   isActive
-                    ? 'bg-amber text-chess-bg font-700 shadow-sm'
-                    : `hover:bg-white/[0.04]`
+                    ? 'bg-amber font-700 shadow-sm'
+                    : 'bg-transparent hover:bg-white/[0.05]'
                 }`}
                 style={{ color }}
               >
                 {m.imb ? (
-                  <span className="text-[10px] mr-1" title="Missed Brilliancy">★</span>
+                  <span className="text-[11px] mr-1" title="Missed Brilliancy">★</span>
                 ) : CLS_ICON[cls] ? (
-                  <span className="text-[10px] mr-1">{CLS_ICON[cls]}</span>
+                  <span className="text-[11px] mr-1">{CLS_ICON[cls]}</span>
                 ) : null}
                 {m.san}
               </button>
@@ -139,78 +133,72 @@ function StatsPanel({ game, onJumpToMove }) {
   const total = Object.values(mq).reduce((a, b) => a + b, 0) || 1;
 
   const MQ_DATA = [
-    { i:'★', n:'Brilliant',  k:'brilliant', c:'#3CB8C4' },
-    { i:'!', n:'Best',       k:'best',       c:'#4FAE78' },
-    { i:'✓', n:'Excellent',  k:'excellent',  c:'#538EC9' },
-    { i:'▸', n:'Good',       k:'good',       c:'#a08060' },
-    { i:'⊞', n:'Book',       k:'book',       c:'#5a3e2e' },
-    { i:'≈', n:'Inaccuracy', k:'inaccuracy', c:'#538EC9' },
-    { i:'?', n:'Mistake',    k:'mistake',    c:'#D6872A' },
-    { i:'??',n:'Blunder',    k:'blunder',    c:'#B83C24' },
+    { i: '★', n: 'Brilliant',  k: 'brilliant',  c: '#4DC7D3' },
+    { i: '!', n: 'Best',       k: 'best',       c: '#4FAE78' },
+    { i: '✓', n: 'Excellent',  k: 'excellent',  c: '#6BA3DC' },
+    { i: '▸', n: 'Good',       k: 'good',       c: '#C9B39E' },
+    { i: '⊞', n: 'Book',       k: 'book',       c: '#9E826E' },
+    { i: '≈', n: 'Inaccuracy', k: 'inaccuracy', c: '#6BA3DC' },
+    { i: '?', n: 'Mistake',    k: 'mistake',    c: '#E09A42' },
+    { i: '??', n: 'Blunder',   k: 'blunder',    c: '#E86A50' },
   ];
 
+  const fullMoveNum = game.lossMoveNum ? Math.ceil(game.lossMoveNum / 2) : null;
+
   return (
-    <div className="w-72 shrink-0 border-l border-white/[0.06] overflow-y-auto">
+    <aside className="w-full lg:w-64 xl:w-72 shrink-0 border-t lg:border-t-0 lg:border-l border-white/[0.08] lg:overflow-y-auto">
       {/* What Lost You The Game Card */}
       {game.primaryLossCause && game.primaryLossCause !== 'Strategic Equilibrium' && (
-        <div className="p-5 border-b border-[#B83C24]/12 bg-[#B83C24]/04 border-l-2 border-[#B83C24] flex flex-col gap-1.5">
-          <div className="text-[9px] font-mono uppercase tracking-[1.8px] text-[#B83C24] font-700">What Lost You The Game</div>
-          <div className="text-sm font-700 text-[#F7DAC4] leading-tight">{game.primaryLossCause}</div>
-          <p className="text-[11px] text-[#BAA28C] leading-relaxed mb-2">{game.lossCauseDetail}</p>
+        <div className="p-5 border-b border-[#E86A50]/20 bg-[#E86A50]/[0.06] border-l-2 border-l-[#E86A50] flex flex-col gap-2">
+          <div className="text-[11px] font-mono uppercase tracking-[1.5px] text-[#E86A50] font-700">
+            What Lost You The Game
+          </div>
+          <div className="text-sm font-700 text-[#F7DAC4] leading-snug">{game.primaryLossCause}</div>
+          <p className="text-xs text-[#C9B39E] leading-relaxed mb-1">{game.lossCauseDetail}</p>
           {game.lossMoveNum && (
             <button
+              type="button"
               onClick={() => onJumpToMove(game.lossMoveNum - 1)}
-              style={{
-                fontSize: '10px',
-                fontFamily: 'monospace',
-                color: '#e88670',
-                background: 'rgba(184,60,36,0.12)',
-                border: '1px solid rgba(184,60,36,0.22)',
-                padding: '5px 10px',
-                borderRadius: '6px',
-                cursor: 'pointer',
-                fontWeight: 'bold',
-                alignSelf: 'start',
-                transition: 'all 0.15s',
-              }}
-              className="hover:bg-red-900/30"
+              className="text-xs font-mono text-[#F39682] bg-[#E86A50]/15 border border-[#E86A50]/35 px-3 py-2.5 min-h-[44px] rounded-lg cursor-pointer font-700 self-start hover:bg-[#E86A50]/25 transition-colors"
             >
-              → Go to Move #{game.lossMoveNum} ({game.lossMoveSan})
+              → Go to Move {fullMoveNum} ({game.lossMoveSan})
             </button>
           )}
         </div>
       )}
 
       {/* Result */}
-      <div className="p-5 border-b border-white/[0.04]">
-        <div className="flex items-baseline gap-2 mb-2">
+      <div className="p-5 border-b border-white/[0.06]">
+        <div className="flex items-baseline gap-2 mb-1.5">
           <span className="font-mono text-2xl font-700 text-amber">{game.result}</span>
-          <span className="text-[11px] text-[#7A5E4B] uppercase font-700">
+          <span className="text-xs text-[#A68B76] uppercase font-700">
             {game.won ? 'Won' : game.lost ? 'Lost' : 'Draw'}
           </span>
         </div>
-        <p className="text-xs text-[#BAA28C] leading-relaxed">{game.won ? 'You outplayed your opponent.' : game.lost ? 'Your opponent found better tactics.' : 'A balanced game.'}</p>
+        <p className="text-xs text-[#C9B39E] leading-relaxed">
+          {game.won ? 'You outplayed your opponent.' : game.lost ? 'Your opponent found better tactics.' : 'A balanced game.'}
+        </p>
       </div>
 
       {/* Accuracy */}
-      <div className="p-5 border-b border-white/[0.04]">
-        <div className="text-[10px] font-mono uppercase tracking-[1.8px] text-[#7A5E4B] mb-3">Accuracy</div>
+      <div className="p-5 border-b border-white/[0.06]">
+        <div className="text-[11px] font-mono uppercase tracking-[1.6px] text-[#A68B76] mb-3">Accuracy</div>
         <div className="grid grid-cols-2 gap-3">
           {[
-            { label: 'You', val: game.yacc, color: game.yacc >= 70 ? '#4FAE78' : game.yacc >= 45 ? '#D6872A' : '#B83C24' },
-            { label: game.uc === 'white' ? game.black : game.white, val: game.oacc, color: '#BAA28C' },
+            { label: 'You', val: game.yacc, color: game.yacc >= 70 ? '#4FAE78' : game.yacc >= 45 ? '#E09A42' : '#E86A50' },
+            { label: game.uc === 'white' ? game.black : game.white, val: game.oacc, color: '#C9B39E' },
           ].map(({ label, val, color }) => (
             <div key={label} className="glass rounded-xl p-3 text-center">
-              <div className="font-mono text-3xl font-700" style={{ color }}>{val}</div>
-              <div className="text-[9px] text-[#7A5E4B] uppercase tracking-wider mt-1 truncate">{label.slice(0, 10)}</div>
+              <div className="font-mono text-2xl sm:text-3xl font-700" style={{ color }}>{val}</div>
+              <div className="text-[11px] text-[#A68B76] uppercase tracking-wider mt-1 truncate">{label.slice(0, 12)}</div>
             </div>
           ))}
         </div>
       </div>
 
       {/* Move quality */}
-      <div className="p-5 border-b border-white/[0.04]">
-        <div className="text-[10px] font-mono uppercase tracking-[1.8px] text-[#7A5E4B] mb-4">Move Quality</div>
+      <div className="p-5">
+        <div className="text-[11px] font-mono uppercase tracking-[1.6px] text-[#A68B76] mb-4">Move Quality</div>
         <div className="flex flex-col gap-2.5">
           {MQ_DATA.map(q => {
             const n = mq[q.k] || 0;
@@ -219,18 +207,18 @@ function StatsPanel({ game, onJumpToMove }) {
               <div key={q.k} className="grid grid-cols-[20px_1fr_28px] gap-2 items-center">
                 <span className="text-center text-sm" style={{ color: q.c }}>{q.i}</span>
                 <div>
-                  <div className="text-[10px] mb-1 font-600" style={{ color: q.c }}>{q.n}</div>
-                  <div className="h-1 bg-white/[0.03] rounded-full overflow-hidden">
+                  <div className="text-xs mb-1 font-600" style={{ color: q.c }}>{q.n}</div>
+                  <div className="h-1.5 bg-white/[0.05] rounded-full overflow-hidden">
                     <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, background: q.c }} />
                   </div>
                 </div>
-                <span className="font-mono text-[11px] text-right" style={{ color: q.c }}>{n}</span>
+                <span className="font-mono text-xs text-right" style={{ color: q.c }}>{n}</span>
               </div>
             );
           })}
         </div>
       </div>
-    </div>
+    </aside>
   );
 }
 
@@ -238,35 +226,39 @@ function StatsPanel({ game, onJumpToMove }) {
 
 function GameList({ games, activeIdx, onSelect }) {
   return (
-    <div className="w-64 shrink-0 border-r border-white/[0.06] flex flex-col">
-      <div className="px-5 py-4 border-b border-white/[0.06] flex items-center justify-between shrink-0">
-        <span className="text-[11px] font-mono uppercase tracking-[1.5px] text-[#7A5E4B]">Scanned Games</span>
-        <span className="text-[11px] font-mono text-[#7A5E4B]">{games.length} games</span>
+    <aside className="w-full lg:w-52 xl:w-64 shrink-0 border-b lg:border-b-0 lg:border-r border-white/[0.08] flex flex-col">
+      <div className="px-4 sm:px-5 py-3.5 border-b border-white/[0.08] flex items-center justify-between shrink-0">
+        <span className="text-xs font-mono uppercase tracking-[1.5px] text-[#A68B76]">Scanned Games</span>
+        <span className="text-xs font-mono text-[#A68B76]">{games.length} games</span>
       </div>
-      <div className="overflow-y-auto flex-1">
+      <div className="flex lg:flex-col overflow-x-auto lg:overflow-y-auto lg:flex-1">
         {games.map((g, i) => (
           <button
             key={i}
+            type="button"
             onClick={() => onSelect(i)}
-            className={`w-full text-left px-5 py-4 border-b border-white/[0.03] transition-all
-              ${i === activeIdx ? 'bg-amber/[0.07] border-l-2 border-l-amber' : 'border-l-2 border-l-transparent hover:bg-white/[0.02]'}`}
+            className={`min-w-[175px] lg:min-w-0 lg:w-full text-left px-4 sm:px-5 py-3.5 min-h-[56px] border-r lg:border-r-0 border-b border-white/[0.05] transition-all cursor-pointer ${
+              i === activeIdx
+                ? 'bg-amber/[0.09] border-l-2 border-l-amber'
+                : 'border-l-2 border-l-transparent hover:bg-white/[0.03]'
+            }`}
           >
-            <div className="flex items-center justify-between mb-1">
-              <span className="text-[13px] font-600 text-[#F7EFE4] truncate max-w-[110px]">
+            <div className="flex items-center justify-between mb-1 gap-2">
+              <span className="text-sm font-600 text-[#F7EFE4] truncate">
                 {g.uc === 'white' ? g.black : g.white}
               </span>
-              <span className={`text-[12px] font-700 ${g.won ? 'text-[#4FAE78]' : g.lost ? 'text-[#B83C24]' : 'text-[#BAA28C]'}`}>
+              <span className={`text-xs font-700 shrink-0 ${g.won ? 'text-[#4FAE78]' : g.lost ? 'text-[#E86A50]' : 'text-[#C9B39E]'}`}>
                 {g.won ? 'Won' : g.lost ? 'Lost' : 'Draw'}
               </span>
             </div>
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] text-[#7A5E4B]">{g.tc} · {g.date}</span>
-              <span className="text-[10px] font-mono text-[#BAA28C]">{g.yacc} acc</span>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs text-[#A68B76]">{g.tc} · {g.date}</span>
+              <span className="text-xs font-mono text-[#C9B39E]">{g.yacc} acc</span>
             </div>
           </button>
         ))}
       </div>
-    </div>
+    </aside>
   );
 }
 
@@ -280,7 +272,7 @@ export default function AnalysisView() {
 
   const game = games[activeGameIdx];
   if (!game) return (
-    <div className="flex items-center justify-center h-full text-[#7A5E4B] font-mono text-sm">
+    <div className="flex items-center justify-center min-h-[60vh] text-[#A68B76] font-mono text-sm px-4 text-center">
       No game data available. Please analyze your games first.
     </div>
   );
@@ -292,15 +284,15 @@ export default function AnalysisView() {
   const curMove = activeMoveIdx >= 0 ? moves[activeMoveIdx] : null;
   const evalScore = curMove?.cp != null ? (curMove.cls === 'blunder' ? -curMove.cp : curMove.cp) : 0;
 
-  // Dynamic Session Theme colors based on game phase
+  // Dynamic Session Theme colors based on game phase (now preserved in api.js!)
   const phase = curMove?.phase || 'opening';
-  const glowStyle = 
-    phase === 'opening' ? 'rgba(79, 174, 120, 0.22)' : // sage green
-    phase === 'middlegame' ? 'rgba(226, 125, 56, 0.22)' : // amber
-    'rgba(247, 239, 228, 0.12)'; // monochrome platinum
+  const glowStyle =
+    phase === 'opening' ? 'rgba(79, 174, 120, 0.22)' :
+    phase === 'middlegame' ? 'rgba(226, 125, 56, 0.22)' :
+    'rgba(247, 239, 228, 0.14)';
 
   return (
-    <div className="flex h-full overflow-hidden">
+    <div className="flex flex-col lg:flex-row lg:h-full lg:overflow-hidden">
       {/* Left: Game list */}
       <GameList
         games={games}
@@ -308,35 +300,39 @@ export default function AnalysisView() {
         onSelect={(i) => setActiveGameIdx(i)}
       />
 
-      {/* Center: Board + controls */}
-      <div className="flex-1 flex flex-col overflow-hidden min-w-0">
-        <div className="flex-1 flex items-center justify-center gap-6 p-6 overflow-hidden">
-          {/* Eval bar */}
-          <EvalBar evalScore={evalScore} />
+      {/* Center: Board + Move list + Commentary + Controls */}
+      <div className="flex-1 flex flex-col min-w-0 lg:overflow-y-auto">
+        <div className="flex-1 flex flex-col xl:flex-row items-center justify-center gap-4 sm:gap-5 p-4 sm:p-5 min-w-0">
+          {/* Board + Eval bar row */}
+          <div className="flex items-center justify-center gap-3 sm:gap-4 w-full max-w-[530px] min-w-0">
+            <div className="shrink-0">
+              <EvalBar evalScore={evalScore} />
+            </div>
 
-          {/* Chess board wrapper for Dynamic Session Theme */}
-          <div
-            style={{
-              padding: 4,
-              borderRadius: 10,
-              background: 'transparent',
-              boxShadow: `0 12px 48px rgba(0,0,0,0.65), 0 0 30px ${glowStyle}`,
-              transition: 'box-shadow 0.4s ease-out',
-            }}
-          >
-            <Board2D
-              fen={fen || 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'}
-              hlFrom={hlFrom}
-              hlTo={hlTo}
-            />
+            <div
+              className="flex-1 min-w-0 max-w-[496px]"
+              style={{
+                padding: 4,
+                borderRadius: 10,
+                background: 'transparent',
+                boxShadow: `0 12px 48px rgba(0,0,0,0.65), 0 0 30px ${glowStyle}`,
+                transition: 'box-shadow 0.4s ease-out',
+              }}
+            >
+              <Board2D
+                fen={fen || 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'}
+                hlFrom={hlFrom}
+                hlTo={hlTo}
+              />
+            </div>
           </div>
 
           {/* Move list */}
-          <div className="w-56 glass rounded-2xl flex flex-col overflow-hidden" style={{ height: '496px' }}>
-            <div className="px-4 py-3 border-b border-white/[0.06] shrink-0 flex items-center justify-between">
-              <span className="text-[11px] font-mono uppercase tracking-[1.5px] text-[#7A5E4B]">Moves</span>
+          <div className="w-full max-w-[530px] xl:w-56 glass rounded-2xl flex flex-col overflow-hidden h-52 xl:h-[496px] shrink-0">
+            <div className="px-4 py-3 border-b border-white/[0.08] shrink-0 flex items-center justify-between gap-2">
+              <span className="text-xs font-mono uppercase tracking-[1.5px] text-[#A68B76]">Moves</span>
               {curMove && (
-                <span className="text-[11px] font-600" style={{ color: curMove.imb ? '#3CB8C4' : CLS_COLOR[curMove.cls] }}>
+                <span className="text-xs font-600 truncate" style={{ color: curMove.imb ? '#4DC7D3' : CLS_COLOR[curMove.cls] }}>
                   {curMove.imb ? '★ Missed Brill.' : `${CLS_ICON[curMove.cls]} ${curMove.cls}`}
                 </span>
               )}
@@ -350,48 +346,70 @@ export default function AnalysisView() {
         </div>
 
         {/* AI Persona Commentary Panel */}
-        <div className="mx-6 mb-3 p-4 glass rounded-xl flex items-start gap-4 border-l-3" style={{ borderLeftColor: PERSONA_COLORS[coachPersona] }}>
-          <div style={{ fontSize: 24, padding: 4 }}>
+        <div
+          className="mx-4 sm:mx-6 mb-3 p-4 glass rounded-xl flex items-start gap-3 sm:gap-4 border-l-4"
+          style={{ borderLeftColor: PERSONA_COLORS[coachPersona] }}
+        >
+          <div className="text-2xl p-1 shrink-0" aria-hidden="true">
             {coachPersona === 'grandmaster' && '👑'}
             {coachPersona === 'demon' && '👹'}
             {coachPersona === 'teacher' && '🧘'}
             {coachPersona === 'brutal' && '💀'}
           </div>
-          <div>
-            <div style={{ color: PERSONA_COLORS[coachPersona], fontSize: 10.5, fontFamily: 'monospace', fontWeight: 700, letterSpacing: '1px', textTransform: 'uppercase' }}>
+          <div className="min-w-0">
+            <div
+              className="text-xs font-mono font-700 tracking-wider uppercase"
+              style={{ color: PERSONA_COLORS[coachPersona] }}
+            >
               {PERSONA_NAMES[coachPersona]} Analysis
             </div>
-            <p className="text-[12.5px] text-[#BAA28C] leading-relaxed mt-1">
+            <p className="text-sm text-[#C9B39E] leading-relaxed mt-1">
               {getCoachMoveInsight(curMove, coachPersona)}
             </p>
           </div>
         </div>
 
         {/* Navigation controls */}
-        <div className="shrink-0 flex items-center gap-3 px-6 py-3 border-t border-white/[0.06] bg-black/20">
+        <div className="shrink-0 flex items-center gap-2 sm:gap-3 px-4 sm:px-6 py-3 border-t border-white/[0.08] bg-black/25">
           {[
-            { label: '⇤', delta: -999, title: 'First' },
+            { label: '⇤', delta: -999, title: 'First move' },
             { label: '←', delta: -1,   title: 'Previous (←)' },
           ].map(({ label, delta, title }) => (
-            <button key={label} onClick={() => navMove(delta)} title={title}
-              className="px-4 py-2 glass rounded-lg text-sm font-700 text-[#F7EFE4] hover:bg-amber/10 hover:border-amber/30 transition-all">
+            <button
+              key={label}
+              type="button"
+              onClick={() => navMove(delta)}
+              title={title}
+              aria-label={title}
+              className="px-3.5 sm:px-4 min-h-[44px] min-w-[44px] glass rounded-lg text-sm font-700 text-[#F7EFE4] hover:bg-amber/15 hover:border-amber/40 transition-all cursor-pointer"
+            >
               {label}
             </button>
           ))}
 
-          <div className="flex-1 text-center text-[12px] font-mono text-[#BAA28C]">
-            {curMove
-              ? <><span style={{ color: curMove.imb ? '#3CB8C4' : CLS_COLOR[curMove.cls], fontWeight: 700 }}>{curMove.imb ? 'MISSED BRILLIANCY' : curMove.cls?.toUpperCase()}</span> — Move {Math.ceil((activeMoveIdx + 1) / 2)}: <strong className="text-[#F7DAC4]">{curMove.san}</strong></>
-              : 'Start position'
-            }
+          <div className="flex-1 text-center text-xs sm:text-sm font-mono text-[#C9B39E] truncate px-1">
+            {curMove ? (
+              <>
+                <span style={{ color: curMove.imb ? '#4DC7D3' : CLS_COLOR[curMove.cls], fontWeight: 700 }}>
+                  {curMove.imb ? 'MISSED BRILLIANCY' : curMove.cls?.toUpperCase()}
+                </span>
+                {' '}— Move {Math.ceil((activeMoveIdx + 1) / 2)}: <strong className="text-[#F7DAC4]">{curMove.san}</strong>
+              </>
+            ) : 'Start position'}
           </div>
 
           {[
             { label: '→', delta: 1,   title: 'Next (→)' },
-            { label: '⇥', delta: 999, title: 'Last' },
+            { label: '⇥', delta: 999, title: 'Last move' },
           ].map(({ label, delta, title }) => (
-            <button key={label} onClick={() => navMove(delta)} title={title}
-              className="px-4 py-2 glass rounded-lg text-sm font-700 text-[#F7EFE4] hover:bg-amber/10 hover:border-amber/30 transition-all">
+            <button
+              key={label}
+              type="button"
+              onClick={() => navMove(delta)}
+              title={title}
+              aria-label={title}
+              className="px-3.5 sm:px-4 min-h-[44px] min-w-[44px] glass rounded-lg text-sm font-700 text-[#F7EFE4] hover:bg-amber/15 hover:border-amber/40 transition-all cursor-pointer"
+            >
               {label}
             </button>
           ))}
