@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import useChessStore from '../../store/useChessStore';
 import { clearSessionStorage } from '../../api/api';
+import { IconMenu, IconClose } from './Icons';
 
 const ChessKingSVG = () => (
   <svg width="26" height="26" viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -120,7 +121,7 @@ export default function NavBar() {
               aria-haspopup="listbox"
               aria-expanded={dropdownOpen}
               onClick={() => setDropdownOpen(o => !o)}
-              className="flex items-center gap-2 px-3 py-2 min-h-[40px] rounded-xl text-xs font-600 cursor-pointer transition-all"
+              className="flex items-center gap-2 px-3 py-2 min-h-[40px] rounded-xl text-xs font-600 cursor-pointer transition-[transform,opacity,background-color,border-color,color,box-shadow]"
               style={{
                 background: 'rgba(226,125,56,0.08)',
                 border: `1px solid ${activePersona.color}44`,
@@ -162,7 +163,7 @@ export default function NavBar() {
                         setCoachPersona(p.id);
                         setDropdownOpen(false);
                       }}
-                      className="flex items-center gap-2 w-full px-2.5 py-2.5 min-h-[40px] rounded-lg text-xs text-left cursor-pointer border-0 transition-all"
+                      className="flex items-center gap-2 w-full px-2.5 py-2.5 min-h-[40px] rounded-lg text-xs text-left cursor-pointer border-0 transition-[transform,opacity,background-color,border-color,color,box-shadow]"
                       style={{
                         background: p.id === coachPersona ? 'rgba(226,125,56,0.16)' : 'transparent',
                         color: p.id === coachPersona ? p.color : '#C9B39E',
@@ -182,7 +183,7 @@ export default function NavBar() {
             type="button"
             onClick={handleClearCache}
             title="Delete local session cache from this browser"
-            className="px-3 py-2 min-h-[40px] rounded-xl text-xs font-600 text-[#C9B39E] hover:text-[#E86A50] bg-white/[0.03] hover:bg-[#E86A50]/10 border border-white/[0.08] cursor-pointer transition-all"
+            className="px-3 py-2 min-h-[40px] rounded-xl text-xs font-600 text-[#C9B39E] hover:text-[#E86A50] bg-white/[0.03] hover:bg-[#E86A50]/10 border border-white/[0.08] cursor-pointer transition-[transform,opacity,background-color,border-color,color,box-shadow]"
           >
             Clear Cache
           </button>
@@ -206,7 +207,8 @@ export default function NavBar() {
           aria-controls="mobile-nav-drawer"
           onClick={() => setMobileMenuOpen(o => !o)}
         >
-          <span>{mobileMenuOpen ? '✕ Close' : '☰ Menu'}</span>
+          {mobileMenuOpen ? <IconClose size={16} /> : <IconMenu size={16} />}
+          <span>{mobileMenuOpen ? 'Close' : 'Menu'}</span>
         </button>
       )}
 
@@ -232,7 +234,7 @@ export default function NavBar() {
                     setCurrentView(tab.view);
                     setMobileMenuOpen(false);
                   }}
-                  className={`w-full text-left px-4 py-3 min-h-[44px] rounded-xl text-sm font-700 cursor-pointer transition-all ${
+                  className={`w-full text-left px-4 py-3 min-h-[44px] rounded-xl text-sm font-700 cursor-pointer transition-[transform,opacity,background-color,border-color,color,box-shadow] ${
                     currentView === tab.view
                       ? 'bg-amber/15 text-amber border border-amber/30'
                       : 'text-[#C9B39E] hover:bg-white/[0.04] border border-transparent'
@@ -253,7 +255,7 @@ export default function NavBar() {
                     key={p.id}
                     type="button"
                     onClick={() => setCoachPersona(p.id)}
-                    className={`flex items-center gap-2 px-3 py-2.5 min-h-[44px] rounded-xl text-xs font-600 cursor-pointer border transition-all ${
+                    className={`flex items-center gap-2 px-3 py-2.5 min-h-[44px] rounded-xl text-xs font-600 cursor-pointer border transition-[transform,opacity,background-color,border-color,color,box-shadow] ${
                       p.id === coachPersona
                         ? 'bg-amber/15 border-amber/40 text-[#F7EFE4]'
                         : 'bg-white/[0.02] border-white/[0.08] text-[#C9B39E]'

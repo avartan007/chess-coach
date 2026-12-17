@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import useChessStore from '../../store/useChessStore';
 import { clearSessionStorage } from '../../api/api';
+import { IconPawn, IconAlert } from './Icons';
 
 const Spinner = () => (
   <svg
@@ -111,11 +112,8 @@ export default function SetupCard({ onStart }) {
       {/* Header */}
       <div className="mb-7">
         <div className="flex items-center gap-2.5 mb-2">
-          <div
-            aria-hidden="true"
-            className="w-9 h-9 rounded-xl bg-amber/15 border border-amber/30 flex items-center justify-center text-lg shrink-0"
-          >
-            ♟
+          <div className="w-9 h-9 rounded-xl bg-amber/15 border border-amber/30 text-[#E27D38] flex items-center justify-center shrink-0">
+            <IconPawn size={18} />
           </div>
           <h2 className="font-outfit font-700 text-xl sm:text-[22px] text-[#F7EFE4] m-0 tracking-tight">
             Analyze New Account
@@ -181,9 +179,10 @@ export default function SetupCard({ onStart }) {
             aria-live="assertive"
             initial={{ opacity: 0, y: -6 }}
             animate={{ opacity: 1, y: 0 }}
-            className="bg-[#E86A50]/12 border border-[#E86A50]/40 rounded-xl px-3.5 py-3 text-[#F39682] text-sm font-jakarta leading-relaxed"
+            className="bg-[#E86A50]/12 border border-[#E86A50]/40 rounded-xl px-3.5 py-3 text-[#F39682] text-sm font-jakarta leading-relaxed flex items-start gap-2"
           >
-            ⚠ {displayedError}
+            <IconAlert size={16} className="shrink-0 mt-0.5 text-[#E86A50]" />
+            <span>{displayedError}</span>
           </motion.div>
         )}
 

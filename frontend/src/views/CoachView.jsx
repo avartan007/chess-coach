@@ -334,7 +334,7 @@ export default function CoachView() {
                 key={idx}
                 type="button"
                 onClick={() => handleSend(q.text)}
-                className="glass px-3 py-2 min-h-[38px] rounded-lg text-xs text-[#C9B39E] hover:text-[#F7EFE4] hover:border-amber/40 hover:bg-amber/[0.06] transition-all cursor-pointer font-mono"
+                className="glass px-3 py-2 min-h-[38px] rounded-lg text-xs text-[#C9B39E] hover:text-[#F7EFE4] hover:border-amber/40 hover:bg-amber/[0.06] transition-[transform,opacity,background-color,border-color,color,box-shadow] cursor-pointer font-mono"
               >
                 {q.label}
               </button>
@@ -355,7 +355,7 @@ export default function CoachView() {
               value={inputText}
               onChange={e => setInputText(e.target.value)}
               placeholder={`Type a question for ${activePersona.name}…`}
-              className="flex-1 bg-black/45 border border-white/[0.12] rounded-xl px-4 py-3 min-h-[46px] text-base sm:text-sm text-[#F7EFE4] focus:border-amber/60 placeholder-[#A68B76] transition-all"
+              className="flex-1 bg-black/45 border border-white/[0.12] rounded-xl px-4 py-3 min-h-[46px] text-base sm:text-sm text-[#F7EFE4] focus:border-amber/60 placeholder-[#A68B76] transition-[transform,opacity,background-color,border-color,color,box-shadow]"
             />
             <button
               type="submit"

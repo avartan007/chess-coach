@@ -129,7 +129,7 @@ export default function App() {
   const isLoading = currentView === 'loading';
 
   return (
-    <div className="min-h-screen bg-chess-bg text-[#F7EFE4]">
+    <div className="min-h-[100svh] bg-chess-bg text-[#F7EFE4]">
       {/* 3D Canvas — Fixed background, only rendered on landing */}
       {isLanding && (
         <Suspense fallback={null}>
@@ -146,7 +146,7 @@ export default function App() {
       {!isLoading && <NavBar />}
 
       {/* Main content — scrollable on mobile/tablet, fixed viewport on desktop */}
-      <main className={isLanding ? '' : 'pt-16 min-h-screen lg:h-screen lg:overflow-hidden'}>
+      <main className={isLanding ? '' : 'pt-16 min-h-[100svh] lg:h-[100dvh] lg:overflow-hidden'}>
         <Suspense
           fallback={
             <div className="flex items-center justify-center h-screen">

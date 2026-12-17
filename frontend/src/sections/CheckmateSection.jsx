@@ -1,4 +1,5 @@
 import { useRef, useState, useEffect } from 'react';
+import { IconClose } from '../components/UI/Icons';
 import { motion, useInView, AnimatePresence } from 'framer-motion';
 
 // ─── FAQ Accordion ────────────────────────────────────────────────────────────
@@ -137,7 +138,7 @@ function GlassModal({ isOpen, onClose, title, content }) {
             initial={{ opacity: 0, scale: 0.96, y: 16 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 16 }}
-            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 0.15, ease: [0.23, 1, 0.32, 1] }}
             className="glass rounded-2xl p-6 sm:p-8 max-w-xl w-full max-h-[82vh] overflow-y-auto bg-[#140E0B]/95 border border-amber/25 shadow-2xl"
             onClick={e => e.stopPropagation()}
           >
@@ -151,7 +152,7 @@ function GlassModal({ isOpen, onClose, title, content }) {
                 onClick={onClose}
                 className="w-11 h-11 rounded-full bg-amber/10 border border-amber/30 text-[#C9B39E] hover:text-[#F7EFE4] flex items-center justify-center cursor-pointer transition-colors shrink-0"
               >
-                ✕
+                <IconClose size={18} />
               </button>
             </div>
 
@@ -254,7 +255,7 @@ export default function CheckmateSection() {
   const [modal, setModal] = useState({ isOpen: false, title: '', content: '' });
 
   return (
-    <section className="min-h-screen w-full relative flex flex-col box-border overflow-hidden">
+    <section className="min-h-[100svh] w-full relative flex flex-col box-border overflow-hidden">
       {/* Hero Text Block */}
       <div
         ref={heroRef}
@@ -310,7 +311,7 @@ export default function CheckmateSection() {
           transition={{ duration: 0.55 }}
           className="text-center mb-8"
         >
-          <span className="font-mono text-xs font-600 text-[#E27D38] tracking-[2.5px] uppercase">
+          <span className="font-mono text-xs font-medium text-[#E27D38] tracking-wide">
             FREQUENTLY ASKED
           </span>
         </motion.div>

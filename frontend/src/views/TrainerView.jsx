@@ -276,7 +276,7 @@ export default function TrainerView() {
         <div className="px-4 sm:px-5 py-4 border-b border-white/[0.08] shrink-0">
           <div className="text-xs font-mono uppercase tracking-[1.6px] text-[#A68B76] mb-2 font-700">Adaptive Roadmap</div>
           <div className="h-1.5 bg-white/[0.08] rounded-full overflow-hidden">
-            <div className="h-full bg-amber rounded-full transition-all" style={{ width: `${pct}%` }} />
+            <div className="h-full bg-amber rounded-full transition-[transform,opacity,background-color,border-color,color,box-shadow]" style={{ width: `${pct}%` }} />
           </div>
           <div className="flex justify-between text-[11px] text-[#A68B76] mt-1.5 font-mono">
             <span>SOLVED</span>
@@ -298,7 +298,7 @@ export default function TrainerView() {
                     key={item.globalIdx}
                     type="button"
                     onClick={() => setTrainerIdx(item.globalIdx)}
-                    className={`min-w-[140px] lg:min-w-0 lg:w-full text-left px-3 py-2.5 min-h-[48px] rounded-xl border transition-all text-xs flex items-center justify-between gap-2 cursor-pointer ${
+                    className={`min-w-[140px] lg:min-w-0 lg:w-full text-left px-3 py-2.5 min-h-[48px] rounded-xl border transition-[transform,opacity,background-color,border-color,color,box-shadow] text-xs flex items-center justify-between gap-2 cursor-pointer ${
                       item.globalIdx === trainerIdx
                         ? 'bg-amber/[0.12] border-amber/45 text-amber font-700 shadow-sm'
                         : item.isSolved
@@ -406,7 +406,7 @@ export default function TrainerView() {
               type="button"
               onClick={() => navTrainer(-1)}
               disabled={trainerIdx === 0}
-              className="flex-1 glass rounded-xl py-3 min-h-[44px] text-sm font-700 text-[#C9B39E] hover:text-amber hover:border-amber/35 transition-all disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+              className="flex-1 glass rounded-xl py-3 min-h-[44px] text-sm font-700 text-[#C9B39E] hover:text-amber hover:border-amber/35 transition-[transform,opacity,background-color,border-color,color,box-shadow] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
             >
               ← Prev
             </button>

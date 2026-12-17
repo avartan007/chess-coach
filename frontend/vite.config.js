@@ -10,6 +10,17 @@ export default defineConfig({
       '/profile':  { target: 'http://localhost:8000', changeOrigin: true },
     },
   },
-  build: { outDir: 'dist', sourcemap: false },
+  build: {
+    outDir: 'dist',
+    sourcemap: false,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'three-vendor': ['three', '@react-three/fiber', '@react-three/drei', '@react-three/postprocessing'],
+          'motion-vendor': ['framer-motion'],
+        },
+      },
+    },
+  },
   optimizeDeps: { include: ['three', '@react-three/fiber', '@react-three/drei'] },
 });

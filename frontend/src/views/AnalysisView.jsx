@@ -103,7 +103,7 @@ function MoveList({ moves, activeMoveIdx, onSelect }) {
                 key={j}
                 type="button"
                 onClick={() => onSelect(idx)}
-                className={`flex-1 text-left px-2 py-2 min-h-[36px] rounded text-xs font-mono transition-all truncate cursor-pointer border-0 ${
+                className={`flex-1 text-left px-2 py-2 min-h-[36px] rounded text-xs font-mono transition-[transform,opacity,background-color,border-color,color,box-shadow] truncate cursor-pointer border-0 ${
                   isActive
                     ? 'bg-amber font-700 shadow-sm'
                     : 'bg-transparent hover:bg-white/[0.05]'
@@ -209,7 +209,7 @@ function StatsPanel({ game, onJumpToMove }) {
                 <div>
                   <div className="text-xs mb-1 font-600" style={{ color: q.c }}>{q.n}</div>
                   <div className="h-1.5 bg-white/[0.05] rounded-full overflow-hidden">
-                    <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, background: q.c }} />
+                    <div className="h-full rounded-full transition-[transform,opacity,background-color,border-color,color,box-shadow]" style={{ width: `${pct}%`, background: q.c }} />
                   </div>
                 </div>
                 <span className="font-mono text-xs text-right" style={{ color: q.c }}>{n}</span>
@@ -237,7 +237,7 @@ function GameList({ games, activeIdx, onSelect }) {
             key={i}
             type="button"
             onClick={() => onSelect(i)}
-            className={`min-w-[175px] lg:min-w-0 lg:w-full text-left px-4 sm:px-5 py-3.5 min-h-[56px] border-r lg:border-r-0 border-b border-white/[0.05] transition-all cursor-pointer ${
+            className={`min-w-[175px] lg:min-w-0 lg:w-full text-left px-4 sm:px-5 py-3.5 min-h-[56px] border-r lg:border-r-0 border-b border-white/[0.05] transition-[transform,opacity,background-color,border-color,color,box-shadow] cursor-pointer ${
               i === activeIdx
                 ? 'bg-amber/[0.09] border-l-2 border-l-amber'
                 : 'border-l-2 border-l-transparent hover:bg-white/[0.03]'
@@ -381,7 +381,7 @@ export default function AnalysisView() {
               onClick={() => navMove(delta)}
               title={title}
               aria-label={title}
-              className="px-3.5 sm:px-4 min-h-[44px] min-w-[44px] glass rounded-lg text-sm font-700 text-[#F7EFE4] hover:bg-amber/15 hover:border-amber/40 transition-all cursor-pointer"
+              className="px-3.5 sm:px-4 min-h-[44px] min-w-[44px] glass rounded-lg text-sm font-700 text-[#F7EFE4] hover:bg-amber/15 hover:border-amber/40 transition-[transform,opacity,background-color,border-color,color,box-shadow] cursor-pointer"
             >
               {label}
             </button>
@@ -408,7 +408,7 @@ export default function AnalysisView() {
               onClick={() => navMove(delta)}
               title={title}
               aria-label={title}
-              className="px-3.5 sm:px-4 min-h-[44px] min-w-[44px] glass rounded-lg text-sm font-700 text-[#F7EFE4] hover:bg-amber/15 hover:border-amber/40 transition-all cursor-pointer"
+              className="px-3.5 sm:px-4 min-h-[44px] min-w-[44px] glass rounded-lg text-sm font-700 text-[#F7EFE4] hover:bg-amber/15 hover:border-amber/40 transition-[transform,opacity,background-color,border-color,color,box-shadow] cursor-pointer"
             >
               {label}
             </button>
