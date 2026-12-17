@@ -14,6 +14,7 @@ const AnalysisView = lazy(() => import('./views/AnalysisView'));
 const PatternsView = lazy(() => import('./views/PatternsView'));
 const TrainerView = lazy(() => import('./views/TrainerView'));
 const CoachView = lazy(() => import('./views/CoachView'));
+const FilmPlayer = lazy(() => import('./film/Film'));
 
 function LandingPage({ scrollProgress, onStart }) {
   return (
@@ -127,11 +128,12 @@ export default function App() {
 
   const isLanding = currentView === 'landing';
   const isLoading = currentView === 'loading';
+  const isFilm = currentView === 'film';
 
   return (
     <div className="min-h-[100svh] bg-chess-bg text-[#F7EFE4]">
       {/* 3D Canvas — Fixed background, only rendered on landing */}
-      {isLanding && (
+      {isLanding && !isFilm && (
         <Suspense fallback={null}>
           <ChessWorld scrollProgress={scrollProgress} />
         </Suspense>
@@ -143,10 +145,10 @@ export default function App() {
       )}
 
       {/* Navigation — always visible except during loading */}
-      {!isLoading && <NavBar />}
+      {!isLoading && !isFilm && <NavBar />}
 
       {/* Main content — scrollable on mobile/tablet, fixed viewport on desktop */}
-      <main className={isLanding ? '' : 'pt-16 min-h-[100svh] lg:h-[100dvh] lg:overflow-hidden'}>
+      <main className={isLanding || isFilm ? '' : 'pt-16 min-h-[100svh] lg:h-[100dvh] lg:overflow-hidden'}>
         <Suspense
           fallback={
             <div className="flex items-center justify-center h-screen">
@@ -161,6 +163,7 @@ export default function App() {
           {currentView === 'patterns' && <PatternsView />}
           {currentView === 'coach' && <CoachView />}
           {currentView === 'trainer' && <TrainerView />}
+          {isFilm && <FilmPlayer onClose={() => setCurrentView('landing')} />}
         </Suspense>
       </main>
     </div>

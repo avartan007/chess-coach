@@ -94,6 +94,16 @@ export default function NavBar() {
         </span>
       </button>
 
+      {isLanding && (
+        <button
+          type="button"
+          onClick={() => setCurrentView('film')}
+          className="btn-secondary !py-2 !px-4 !min-h-[40px] !text-xs"
+        >
+          Watch 60s film
+        </button>
+      )}
+
       {/* Center: Desktop Tabs */}
       {!isLanding && (
         <div className="hidden md:flex flex-1 justify-center items-center gap-1 lg:gap-2 px-2 overflow-x-auto">

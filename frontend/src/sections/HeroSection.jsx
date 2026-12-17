@@ -1,5 +1,6 @@
 import { motion } from 'framer-motion';
 import SetupCard from '../components/UI/SetupCard';
+import useChessStore from '../store/useChessStore';
 
 const fadeUp = (delay = 0) => ({
   initial: { opacity: 0, y: 20 },
@@ -14,6 +15,7 @@ const STATS = [
 ];
 
 export default function HeroSection({ scrollProgress, onStart }) {
+  const setCurrentView = useChessStore(s => s.setCurrentView);
   return (
     <section className="min-h-[100svh] w-full relative flex items-center justify-center pt-16 box-border">
       <div className="max-w-[1280px] w-full mx-auto px-5 sm:px-10 lg:px-20 py-12 sm:py-16 lg:py-20 grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-16 items-center box-border">
@@ -57,6 +59,11 @@ export default function HeroSection({ scrollProgress, onStart }) {
             ))}
           </motion.div>
 
+          <div className="flex items-center gap-4 mb-6">
+            <button type="button" onClick={() => setCurrentView('film')} className="btn-secondary !py-2.5 !px-4 !text-xs">
+              Watch 60s film
+            </button>
+          </div>
           <div className="hidden lg:block w-12 h-px bg-amber/25 mb-6" />
 
           <p className="hidden lg:block font-jakarta text-xs text-[#A68B76] m-0">
