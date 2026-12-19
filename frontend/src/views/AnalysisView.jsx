@@ -103,7 +103,7 @@ function MoveList({ moves, activeMoveIdx, onSelect }) {
                 key={j}
                 type="button"
                 onClick={() => onSelect(idx)}
-                className={`flex-1 text-left px-2 py-2 min-h-[36px] rounded text-xs font-mono transition-[transform,opacity,background-color,border-color,color,box-shadow] truncate cursor-pointer border-0 ${
+                className={`flex-1 text-left px-2 py-2.5 min-h-[42px] rounded text-xs font-mono transition-[transform,opacity,background-color,border-color,color,box-shadow] truncate cursor-pointer border-0 ${
                   isActive
                     ? 'bg-amber font-700 shadow-sm'
                     : 'bg-transparent hover:bg-white/[0.05]'

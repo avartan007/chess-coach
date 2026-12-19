@@ -238,7 +238,7 @@ export function ImportScene({ t }) {
               background: T.successSoft,
               color: T.success,
               fontFamily: 'JetBrains Mono, monospace',
-              fontSize: 10,
+              fontSize: 11,
               fontWeight: 600,
             }}
           >
@@ -408,7 +408,7 @@ export function GradesScene({ t }) {
   const phases = [
     { name: 'Opening', pct: 32, color: T.accent, note: '4. Ne2??' },
     { name: 'Middlegame', pct: 54, color: T.danger, note: '12. h6??' },
-    { name: 'Endgame', pct: 14, color: T.success, note: '28. Kf1??' },
+    { name: 'Endgame', pct: 14, color: T.warn, note: '28. Kf1??' },
   ];
 
   return (
@@ -425,51 +425,52 @@ export function GradesScene({ t }) {
         transform: `translate3d(${((1 - enterP) * 40 - exitP * 40).toFixed(1)}px, 0, 0)`,
       }}
     >
-      {/* Left: Eval Bar + Board */}
-      <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
-        <div
-          style={{
-            width: 24,
-            height: 356,
-            borderRadius: 8,
-            overflow: 'hidden',
-            border: '1px solid rgba(226,125,56,0.32)',
-            background: '#1E1612',
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'flex-end',
-          }}
-        >
-          <div style={{ width: '100%', height: `${evalWhite.toFixed(1)}%`, background: '#F7EFE4' }} />
-        </div>
-        <div style={{ position: 'relative', transform: 'rotateY(5deg) rotateX(2deg)' }}>
-          <MiniBoard
-            fen={FEN_TACTIC}
-            size={356}
-            highlight={[
-              { sq: 'f7', bg: 'rgba(232,106,80,0.62)' },
-              { sq: 'f3', bg: 'rgba(79,174,120,0.36)' },
-            ]}
-            bestArrow={{ from: 'f3', to: 'f7', progress: expoOut(seg(t, 19.6, 0.55)), color: T.success }}
-          />
+      {/* Left: Eval Bar + Board + non-overlapping cp pill below */}
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
+        <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
           <div
             style={{
-              position: 'absolute',
-              bottom: 12,
-              right: 12,
-              padding: '6px 12px',
+              width: 24,
+              height: 356,
               borderRadius: 8,
-              background: 'rgba(10,8,5,0.92)',
-              border: `1px solid ${cpSwing < 0 ? 'rgba(232,106,80,0.5)' : 'rgba(79,174,120,0.5)'}`,
-              fontFamily: 'JetBrains Mono, monospace',
-              fontSize: 13,
-              fontWeight: 700,
-              color: cpSwing < 0 ? T.danger : T.success,
-              fontVariantNumeric: 'tabular-nums',
+              overflow: 'hidden',
+              border: '1px solid rgba(226,125,56,0.32)',
+              background: '#1E1612',
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'flex-end',
             }}
           >
-            {cpSwing > 0 ? `+${cpSwing} cp` : `${cpSwing} cp`}
+            <div style={{ width: '100%', height: `${evalWhite.toFixed(1)}%`, background: '#F7EFE4' }} />
           </div>
+          <div style={{ position: 'relative', transform: 'rotateY(5deg) rotateX(2deg)' }}>
+            <MiniBoard
+              fen={FEN_TACTIC}
+              size={356}
+              highlight={[
+                { sq: 'f7', bg: 'rgba(232,106,80,0.62)' },
+                { sq: 'f3', bg: 'rgba(79,174,120,0.36)' },
+              ]}
+              bestArrow={{ from: 'f3', to: 'f7', progress: expoOut(seg(t, 19.6, 0.55)), color: T.success }}
+            />
+          </div>
+        </div>
+        <div
+          style={{
+            alignSelf: 'flex-end',
+            marginRight: 18,
+            padding: '6px 14px',
+            borderRadius: 8,
+            background: 'rgba(10,8,5,0.92)',
+            border: `1px solid ${cpSwing < 0 ? 'rgba(232,106,80,0.5)' : 'rgba(79,174,120,0.5)'}`,
+            fontFamily: 'JetBrains Mono, monospace',
+            fontSize: 13,
+            fontWeight: 700,
+            color: cpSwing < 0 ? T.danger : T.success,
+            fontVariantNumeric: 'tabular-nums',
+          }}
+        >
+          {cpSwing > 0 ? `+${cpSwing} cp` : `${cpSwing} cp`}
         </div>
       </div>
 
@@ -742,8 +743,8 @@ export function CoachScene({ t }) {
               position: 'absolute',
               right: -12,
               top: -18,
-              width: 136,
-              height: 136,
+              width: 146,
+              height: 146,
               borderRadius: '999px',
               border: `2.5px solid ${T.accent}`,
               background: 'rgba(14,10,8,0.96)',
@@ -756,7 +757,7 @@ export function CoachScene({ t }) {
               opacity: loupeP,
             }}
           >
-            <span style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: 10, color: T.ink3, letterSpacing: 1 }}>
+            <span style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: 11, color: T.ink3, letterSpacing: 0.6 }}>
               HOTSPOT · 2.4×
             </span>
             <span style={{ fontFamily: 'Outfit, sans-serif', fontWeight: 700, fontSize: 38, color: T.danger, lineHeight: 1.05 }}>
@@ -949,7 +950,7 @@ export function NightPlateScene({ t }) {
 }
 
 // ─── Beat 7: 51.46 – 60.00s · Closing Lockup ──────────────────────────────────
-export function OutroScene({ t }) {
+export function OutroScene({ t, onClose }) {
   if (t < 51.28) return null;
 
   const enterP = expoOut(seg(t, 51.46, 0.34));
@@ -1012,22 +1013,29 @@ export function OutroScene({ t }) {
         })}
       </div>
 
-      <div
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          onClose?.();
+        }}
         style={{
           marginTop: 8,
           padding: '13px 28px',
           borderRadius: 12,
+          border: 'none',
           background: T.accent,
           color: '#0A0805',
           fontFamily: 'Outfit, sans-serif',
           fontWeight: 700,
           fontSize: 17,
+          cursor: 'pointer',
           opacity: expoOut(seg(t, 55.2, 0.34)),
           transform: `translate3d(0, ${((1 - expoOut(seg(t, 55.2, 0.34))) * 10).toFixed(1)}px, 0)`,
         }}
       >
-        Chess Coach OS · Analyze Your Games Now
-      </div>
+        Chess Coach OS · Analyze Your Games Now →
+      </button>
     </div>
   );
 }

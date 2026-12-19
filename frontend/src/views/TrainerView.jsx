@@ -359,8 +359,12 @@ export default function TrainerView() {
             ) : (
               <div>
                 <div className="text-xs font-mono text-[#A68B76] mb-1 uppercase tracking-wider">Find the Best Move</div>
-                <div className="text-sm text-[#F7EFE4]">
-                  {pos.fen?.split(' ')[1] === 'w' ? '⬜ White' : '⬛ Black'} to play — <span className="capitalize">{pos.phase}</span> position
+                <div className="text-sm text-[#F7EFE4] flex items-center justify-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className={`inline-block w-3 h-3 rounded-sm border ${pos.fen?.split(' ')[1] === 'w' ? 'bg-[#F7EFE4] border-[#8A6D5B]' : 'bg-[#18110D] border-[#C9B39E]'}`}
+                  />
+                  <span>{pos.fen?.split(' ')[1] === 'w' ? 'White' : 'Black'} to play — <span className="capitalize">{pos.phase}</span> position</span>
                 </div>
               </div>
             )}

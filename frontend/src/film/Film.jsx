@@ -27,7 +27,7 @@ function getActiveStage(t) {
   return 0;
 }
 
-const FilmStage = React.memo(function FilmStage({ t }) {
+const FilmStage = React.memo(function FilmStage({ t, onClose }) {
   const activeStage = getActiveStage(t);
   // Flip HUD contrast only while Night Plate covers top band (43.45 - 51.30s)
   const isNight = t >= 43.45 && t <= 51.30;
@@ -70,7 +70,7 @@ const FilmStage = React.memo(function FilmStage({ t }) {
       <PatternsScene t={t} />
       <CoachScene t={t} />
       <NightPlateScene t={t} />
-      <OutroScene t={t} />
+      <OutroScene t={t} onClose={onClose} />
 
       <StageHUD t={t} activeStage={activeStage} isNight={isNight} />
       <RegistrationMarks />
@@ -246,10 +246,14 @@ export default function FilmPlayer({ onClose }) {
               transformOrigin: 'top left',
             }}
           >
-            <FilmStage t={t} />
+            <FilmStage t={t} onClose={onClose} />
           </div>
         </div>
       </div>
+
+      <p className="sm:hidden text-center font-mono text-[11px] text-[#A68B76] mt-2 mb-0">
+        Tip: tap Fullscreen or rotate for a larger view.
+      </p>
 
       {/* WCAG 2.2 AA Playback Controls */}
       <div className="mt-4 max-w-[1280px] w-full mx-auto glass rounded-2xl px-4 py-3 flex flex-wrap items-center gap-3">

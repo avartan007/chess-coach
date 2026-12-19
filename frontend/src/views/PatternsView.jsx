@@ -217,10 +217,10 @@ function RadarChart({ profile }) {
             y={y + 3.5}
             textAnchor={textAnchor}
             fill="#C9B39E"
-            fontSize="9.5"
+            fontSize="11"
             fontFamily="'JetBrains Mono', monospace"
             fontWeight="bold"
-            letterSpacing="0.5px"
+            letterSpacing="0.4px"
           >
             {ax.name.toUpperCase()}
           </text>
@@ -405,15 +405,15 @@ export default function PatternsView() {
             <div className="grid grid-cols-3 gap-2">
               <div className="glass rounded-xl p-2.5 text-center">
                 <div className="font-mono text-lg sm:text-xl font-700 text-[#E86A50]">{profile.queen_loss_drop}%</div>
-                <div className="text-[10px] text-[#A68B76] uppercase mt-0.5 leading-tight">Queen Loss Drop</div>
+                <div className="text-[11px] text-[#A68B76] uppercase mt-0.5 leading-tight">Queen Loss Drop</div>
               </div>
               <div className="glass rounded-xl p-2.5 text-center">
                 <div className="font-mono text-lg sm:text-xl font-700 text-amber">{profile.rushing_blunders}</div>
-                <div className="text-[10px] text-[#A68B76] uppercase mt-0.5 leading-tight">Rushing Errors</div>
+                <div className="text-[11px] text-[#A68B76] uppercase mt-0.5 leading-tight">Rushing Errors</div>
               </div>
               <div className="glass rounded-xl p-2.5 text-center">
                 <div className="font-mono text-lg sm:text-xl font-700 text-[#F39682]">{profile.blunder_chains}</div>
-                <div className="text-[10px] text-[#A68B76] uppercase mt-0.5 leading-tight">Blunder Chains</div>
+                <div className="text-[11px] text-[#A68B76] uppercase mt-0.5 leading-tight">Blunder Chains</div>
               </div>
             </div>
 

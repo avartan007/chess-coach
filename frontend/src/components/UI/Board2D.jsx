@@ -23,9 +23,9 @@ const PIECE_LABELS = {
 function getPieceSVG(piece) {
   if (!piece) return null;
   const isWhite = piece === piece.toUpperCase();
-  const fill = isWhite ? '#ffffff' : '#2d2119';
-  const stroke = isWhite ? '#2b1c14' : '#f4dac4';
-  const sw = 1.8;
+  const fill = isWhite ? '#F9F5EE' : '#18110D';
+  const stroke = isWhite ? '#2B1C14' : '#8A6D5B';
+  const sw = isWhite ? 1.8 : 1.25;
 
   const base = `viewBox="0 0 44 44" style="width:78%;height:78%;display:block;" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"`;
 

@@ -1,6 +1,5 @@
 import { motion } from 'framer-motion';
 import SetupCard from '../components/UI/SetupCard';
-import useChessStore from '../store/useChessStore';
 
 const fadeUp = (delay = 0) => ({
   initial: { opacity: 0, y: 20 },
@@ -14,11 +13,15 @@ const STATS = [
   { label: 'Sync time', value: '< 30s' },
 ];
 
-export default function HeroSection({ scrollProgress, onStart }) {
-  const setCurrentView = useChessStore(s => s.setCurrentView);
+export default function HeroSection({ onStart }) {
   return (
     <section className="min-h-[100svh] w-full relative flex items-center justify-center pt-16 box-border">
-      <div className="max-w-[1280px] w-full mx-auto px-5 sm:px-10 lg:px-20 py-12 sm:py-16 lg:py-20 grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-16 items-center box-border">
+      {/* Mobile-only gradient scrim so 3D chessboard never reduces text contrast */}
+      <div
+        aria-hidden="true"
+        className="lg:hidden pointer-events-none fixed inset-0 z-0 bg-gradient-to-b from-[#0A0805]/60 via-[#0A0805]/80 to-[#0A0805]"
+      />
+      <div className="relative z-10 max-w-[1280px] w-full mx-auto px-5 sm:px-10 lg:px-20 py-12 sm:py-16 lg:py-20 grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-16 items-center box-border">
         {/* Left Column: Text */}
         <div className="flex flex-col min-w-0">
           <motion.div {...fadeUp(0)}>
@@ -59,11 +62,6 @@ export default function HeroSection({ scrollProgress, onStart }) {
             ))}
           </motion.div>
 
-          <div className="flex items-center gap-4 mb-6">
-            <button type="button" onClick={() => setCurrentView('film')} className="btn-secondary !py-2.5 !px-4 !text-xs">
-              Watch 60s film
-            </button>
-          </div>
           <div className="hidden lg:block w-12 h-px bg-amber/25 mb-6" />
 
           <p className="hidden lg:block font-jakarta text-xs text-[#A68B76] m-0">
