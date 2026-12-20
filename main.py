@@ -1,5 +1,6 @@
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 import requests
@@ -7,9 +8,11 @@ import chess
 import chess.pgn
 import chess.engine
 import io
+import json
 import logging
 import os
 import re
+import threading
 import time
 import shutil
 from collections import defaultdict, deque
@@ -17,6 +20,11 @@ from datetime import datetime, timedelta
 from typing import Any
 
 app = FastAPI()
+
+# ── Concurrency & CPU Protection (Prevent OOM on Free-Tier Hosts) ──
+MAX_CONCURRENT_ANALYSES = int(os.getenv("MAX_CONCURRENT_ANALYSES", "2"))
+MAX_PLIES_PER_GAME = int(os.getenv("MAX_PLIES_PER_GAME", "200"))
+STOCKFISH_SEMAPHORE = threading.Semaphore(MAX_CONCURRENT_ANALYSES)
 
 # ── IP-Based Rate Limiting (Throttling) ──
 RATE_LIMIT_WINDOW = 600  # 10 minutes (in seconds)
@@ -48,6 +56,9 @@ async def add_security_headers(request: Request, call_next):
     response.headers["X-XSS-Protection"] = "1; mode=block"
     response.headers["Referrer-Policy"] = "no-referrer-when-downgrade"
 
+    extra_connect = " ".join(o for o in origins if o != "*")
+    connect_src = f"'self' https://api.chess.com https://lichess.org {extra_connect}".strip()
+
     # Adjust CSP based on environment: stricter in production
     ENV = os.getenv("ENVIRONMENT", "development").lower()
     if ENV == "production":
@@ -56,7 +67,7 @@ async def add_security_headers(request: Request, call_next):
             "script-src 'self'; "
             "style-src 'self' https://fonts.googleapis.com; "
             "font-src 'self' https://fonts.gstatic.com; "
-            "connect-src 'self' https://api.chess.com; "
+            f"connect-src {connect_src}; "
             "img-src 'self' data: https://images.chesscomfiles.com; "
             "media-src 'self' data:;"
         )
@@ -67,7 +78,7 @@ async def add_security_headers(request: Request, call_next):
             "script-src 'self' 'unsafe-inline' 'unsafe-eval'; "
             "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
             "font-src 'self' https://fonts.gstatic.com; "
-            "connect-src 'self' https://api.chess.com; "
+            f"connect-src {connect_src}; "
             "img-src 'self' data: https://images.chesscomfiles.com; "
             "media-src 'self' data:;"
         )
@@ -111,8 +122,10 @@ if ENV == "production":
 # ── Models ────────────────────────────────
 
 class AnalyzeRequest(BaseModel):
-    username: str
+    username: str = ""
     game_count: int = 10  # how many recent games to analyze (1-100)
+    source: str = "chesscom"  # "chesscom" | "lichess" | "pgn"
+    pgn: str = ""
 
 
 # ── Helpers ───────────────────────────────
@@ -144,13 +157,40 @@ def fetch_pgn_for_month(username: str, year: int, month: int) -> str:
     return resp.text
 
 
-def classify_move(cp_loss: float) -> str:
-    """Classify a move based on centipawn loss."""
-    if cp_loss < 20:
+def fetch_lichess_pgns(username: str, game_count: int) -> str:
+    """Fetch recent games in PGN format from Lichess public API."""
+    url = f"https://lichess.org/api/games/user/{username}"
+    params = {
+        "max": max(1, min(game_count, 100)),
+        "clocks": "true",
+        "evals": "false",
+        "opening": "true",
+    }
+    headers = {
+        "Accept": "application/x-chess-pgn",
+        "User-Agent": "chess-coach-app/1.0",
+    }
+    resp = requests.get(url, params=params, headers=headers, timeout=20)
+    if resp.status_code == 404:
+        raise HTTPException(status_code=404, detail="Username not found on Lichess.")
+    if resp.status_code != 200:
+        raise HTTPException(status_code=502, detail=f"Lichess API error: {resp.status_code}")
+    return resp.text
+
+
+def classify_move(cp_loss: float, move_number: int = 0, is_best_move: bool = False) -> str:
+    """Classify a move into granular categories matching the frontend move-quality scale."""
+    if move_number > 0 and move_number <= 6 and cp_loss <= 10:
+        return "book"
+    if is_best_move or cp_loss <= 5:
         return "best"
-    elif cp_loss < 50:
+    elif cp_loss < 20:
+        return "excellent"
+    elif cp_loss < 40:
+        return "good"
+    elif cp_loss < 80:
         return "inaccuracy"
-    elif cp_loss < 150:
+    elif cp_loss < 160:
         return "mistake"
     else:
         return "blunder"
@@ -177,10 +217,11 @@ def piece_name(piece_type: int) -> str:
     return names.get(piece_type, "unknown")
 
 
-def analyze_game(pgn_text: str, engine: chess.engine.SimpleEngine, username: str):
+def analyze_game(pgn_text: str, engine: chess.engine.SimpleEngine, username: str, fallback_white: bool = False):
     """
     Analyze a single PGN game.
-    Returns a dict with move-level data and game-level stats.
+    Reuses the previous ply's post-move evaluation as the next ply's pre-move evaluation
+    to cut Stockfish CPU usage roughly in half.
     """
     game = chess.pgn.read_game(io.StringIO(pgn_text))
     if game is None:
@@ -189,25 +230,30 @@ def analyze_game(pgn_text: str, engine: chess.engine.SimpleEngine, username: str
     # Figure out which color the user played
     white = game.headers.get("White", "").lower()
     black = game.headers.get("Black", "").lower()
-    user_lower = username.lower()
+    user_lower = (username or "").lower()
 
-    if user_lower == white:
+    if user_lower and user_lower == white:
         user_color = chess.WHITE
-    elif user_lower == black:
+    elif user_lower and user_lower == black:
         user_color = chess.BLACK
+    elif fallback_white:
+        user_color = chess.WHITE
     else:
-        return None  # game doesn't involve this user (shouldn't happen)
+        return None  # game doesn't involve this user
 
     result = game.headers.get("Result", "*")
     date = game.headers.get("Date", "")
     time_control = game.headers.get("TimeControl", "")
 
-    # Guess starting clock time (in seconds)
+    # Guess starting clock time and increment (in seconds)
     initial_time = 300
+    increment = 0
     if time_control:
         try:
             parts = time_control.split('+')
             initial_time = int(parts[0])
+            if len(parts) > 1:
+                increment = int(parts[1])
         except Exception:
             pass
 
@@ -218,7 +264,13 @@ def analyze_game(pgn_text: str, engine: chess.engine.SimpleEngine, username: str
     last_black_clk = None
     move_number = 0
 
+    limit = chess.engine.Limit(depth=14, time=2.0)
+    # Evaluate initial position once; reuse info_after -> info_before on every subsequent ply
+    prev_info = engine.analyse(board, limit)
+
     for node in game.mainline():
+        if move_number >= MAX_PLIES_PER_GAME:
+            break
         move = node.move
         move_number += 1
         is_users_turn = (board.turn == user_color)
@@ -231,8 +283,8 @@ def analyze_game(pgn_text: str, engine: chess.engine.SimpleEngine, username: str
         # Check user's queen presence before pushing move
         had_queen = len(board.pieces(chess.QUEEN, user_color)) > 0
 
-        # Evaluate position BEFORE the move
-        info_before = engine.analyse(board, chess.engine.Limit(depth=14, time=2.0))
+        # Reuse cached evaluation BEFORE the move
+        info_before = prev_info
         score_before = info_before["score"].white().score(mate_score=10000)
 
         # Get best move suggestion before making the move
@@ -252,12 +304,12 @@ def analyze_game(pgn_text: str, engine: chess.engine.SimpleEngine, username: str
         has_queen = len(board.pieces(chess.QUEEN, user_color)) > 0
         just_lost_queen = had_queen and not has_queen
 
-        # Evaluate position AFTER the move
-        info_after = engine.analyse(board, chess.engine.Limit(depth=14, time=2.0))
+        # Evaluate position AFTER the move (reused as next ply's info_before)
+        info_after = engine.analyse(board, limit)
+        prev_info = info_after
         score_after = info_after["score"].white().score(mate_score=10000)
 
         # Parse remaining clock time from PGN comment e.g. [%clk 0:02:59.2]
-        import re
         clk = None
         if node.comment:
             m_clk = re.search(r'%clk\s+(\d+):(\d+):(\d+(\.\d+)?)', node.comment)
@@ -267,37 +319,36 @@ def analyze_game(pgn_text: str, engine: chess.engine.SimpleEngine, username: str
                 seconds = float(m_clk.group(3))
                 clk = hours * 3600 + minutes * 60 + seconds
 
-        # Calculate time spent on this move
+        # Calculate time spent on this move (accounting for Fischer increment)
         time_spent = None
         if clk is not None:
-            # board.turn is the side to move AFTER board.push() has been executed.
-            # So the player who just moved is the opposite of board.turn.
             just_moved_color = chess.WHITE if board.turn == chess.BLACK else chess.BLACK
             if just_moved_color == chess.WHITE:
                 prev_clk = last_white_clk if last_white_clk is not None else initial_time
-                time_spent = max(0.1, prev_clk - clk)
+                time_spent = max(0.1, (prev_clk + increment) - clk)
                 last_white_clk = clk
             else:
                 prev_clk = last_black_clk if last_black_clk is not None else initial_time
-                time_spent = max(0.1, prev_clk - clk)
+                time_spent = max(0.1, (prev_clk + increment) - clk)
                 last_black_clk = clk
 
         # Calculate centipawn loss and classify move
         cp_loss = 0
         classification = "best"
+        is_best = (best_move_uci is not None and move.uci() == best_move_uci)
         if score_before is not None and score_after is not None:
             just_moved_color = chess.WHITE if board.turn == chess.BLACK else chess.BLACK
             if just_moved_color == chess.WHITE:
                 cp_loss = max(0, score_before - score_after)
             else:
                 cp_loss = max(0, score_after - score_before)
-            classification = classify_move(cp_loss)
+            classification = classify_move(cp_loss, move_number=move_number, is_best_move=is_best)
 
-        # Missed Brilliancy: User was heavily winning (score > 150cp) but blundered/made mistake (> 120cp loss)
+        # Missed Win / Tactic: User had a clear winning edge (> 150cp) and dropped >= 150cp
         is_missed_brilliancy = False
         if is_users_turn and score_before is not None and score_after is not None:
             user_friendly_before = score_before if user_color == chess.WHITE else -score_before
-            if user_friendly_before > 150 and cp_loss >= 120:
+            if user_friendly_before > 150 and cp_loss >= 150:
                 is_missed_brilliancy = True
 
         moves_data.append({
@@ -308,6 +359,7 @@ def analyze_game(pgn_text: str, engine: chess.engine.SimpleEngine, username: str
             "piece_moved": moved_piece,
             "phase": phase,
             "cp_loss": cp_loss,
+            "eval_cp": score_after,
             "classification": classification,
             "best_move_uci": best_move_uci,
             "fen_before": fen_before,
@@ -357,7 +409,7 @@ def build_pattern_report(games: list, username: str) -> dict:
     total_missed_brilliancies = 0
     queen_loss_accuracies = []
 
-    for game in games:
+    for game_idx, game in enumerate(games):
         # Win/loss/draw
         result = game["result"]
         user_color = game["user_color"]
@@ -441,17 +493,17 @@ def build_pattern_report(games: list, username: str) -> dict:
                     loss_move_san = move["move_san"]
                     loss_piece = piece
 
-                # Save position for blunder trainer (max 50 stored)
-                if len(blunder_positions) < 50:
-                    blunder_positions.append({
-                        "fen": move["fen_before"],
-                        "best_move": move["best_move_uci"],
-                        "move_played": move["move_uci"],
-                        "cp_loss": move["cp_loss"],
-                        "phase": phase,
-                        "game_date": game["date"],
-                        "move_number": move["move_number"],
-                    })
+                # Collect all blunders first; sort by severity (cp_loss) before capping at 50
+                blunder_positions.append({
+                    "fen": move["fen_before"],
+                    "best_move": move["best_move_uci"],
+                    "move_played": move["move_uci"],
+                    "cp_loss": move["cp_loss"],
+                    "phase": phase,
+                    "game_date": game["date"],
+                    "game_idx": game_idx,
+                    "move_number": move["move_number"],
+                })
             elif cls == "mistake":
                 total_mistakes += 1
                 mistakes_by_phase[phase] += 1
@@ -526,7 +578,13 @@ def build_pattern_report(games: list, username: str) -> dict:
         # Establish Game Loss Reason (What Lost You The Game)
         primary_loss_cause = "Strategic Equilibrium"
         loss_cause_detail = "You maintained complete tactical coordination and kept dynamic balance."
-        if worst_loss_cp >= 120:
+        if worst_loss_cp >= 120 and loss_move_num is not None:
+            loss_move_obj = (
+                game["moves"][loss_move_num - 1]
+                if 1 <= loss_move_num <= len(game["moves"])
+                else {}
+            )
+            loss_time_spent = loss_move_obj.get("time_spent")
             if loss_piece == "king":
                 primary_loss_cause = "Poor King Safety"
                 loss_cause_detail = f"Your king was left exposed in the center or weakened by premature pawn moves on move {loss_move_num}, triggering a terminal checkmate sequence."
@@ -536,12 +594,12 @@ def build_pattern_report(games: list, username: str) -> dict:
             elif loss_move_num <= 10:
                 primary_loss_cause = "Opening Principle Violation"
                 loss_cause_detail = f"You deviated from sound theoretical guidelines on move {loss_move_num}, leaving your piece development uncoordinated and falling into an early trap."
-            elif game["moves"][loss_move_num - 1].get("time_spent", 0) is not None and game["moves"][loss_move_num - 1].get("time_spent", 999) < 1.8:
+            elif loss_time_spent is not None and loss_time_spent < 1.8:
                 primary_loss_cause = "Time Pressure Collapse"
                 loss_cause_detail = f"You rushed a critical defensive candidate calculation on move {loss_move_num} in under 2 seconds, committing a terminal blunder."
             else:
                 primary_loss_cause = "Tactical Overextension"
-                loss_cause_detail = f"An aggressive tactical tactical shot went wrong on move {loss_move_num}, allowing a back-rank counter-attack or hanging a key defensive square."
+                loss_cause_detail = f"An aggressive tactical shot went wrong on move {loss_move_num}, allowing a back-rank counter-attack or hanging a key defensive square."
         elif game.get("lost") or (result == "0-1" and user_color == "white") or (result == "1-0" and user_color == "black"):
             primary_loss_cause = "Positional Decay"
             loss_cause_detail = "No single catastrophic blunder occurred, but a series of passive inaccuracies allowed your opponent to slowly squeeze your pieces and restrict your counterplay."
@@ -703,6 +761,10 @@ def build_pattern_report(games: list, username: str) -> dict:
         "blunder_chains": total_blunder_chains
     }
 
+    # Sort blunder positions by severity (highest cp_loss first) before capping at 50
+    blunder_positions.sort(key=lambda bp: bp.get("cp_loss", 0), reverse=True)
+    blunder_positions = blunder_positions[:50]
+
     return {
         "username": username,
         "total_games": total_games,
@@ -726,39 +788,40 @@ def build_pattern_report(games: list, username: str) -> dict:
 
 # ── Endpoints ──────────────────────────────
 
-
-
-@app.post("/analyze")
-def analyze(req: AnalyzeRequest, request: Request):
-    """
-    Main endpoint. Fetches recent games from Chess.com, analyzes them,
-    returns pattern report + blunder positions.
-    """
-    # 1. IP-Based Sliding-Window Rate Limit Check
-    client_ip = request.client.host if request.client else "unknown"
-    check_rate_limit(client_ip)
-
-    # 2. Input Regex Sanitization (Letters, numbers, underscores, and hyphens only)
-    if not re.match(r"^[a-zA-Z0-9_\-]+$", req.username):
-        raise HTTPException(
-            status_code=400,
-            detail="Invalid username format. Only alphanumeric characters, underscores, and hyphens are permitted."
-        )
+def collect_raw_games(req: AnalyzeRequest):
+    """Validate request and fetch/parse raw PGN games from Chess.com, Lichess, or pasted PGN."""
+    source = (req.source or "chesscom").lower().strip()
+    if source not in ("chesscom", "lichess", "pgn"):
+        raise HTTPException(status_code=400, detail="Unsupported source. Use 'chesscom', 'lichess', or 'pgn'.")
 
     game_count = max(1, min(req.game_count, 100))
-    all_pgn_text = ""
+    display_user = (req.username or "").strip()
 
-    # Fetch up to 6 months back until we have enough games
-    months_to_fetch = get_months_to_fetch(6)
-    for year, month in months_to_fetch:
-        pgn = fetch_pgn_for_month(req.username, year, month)
-        if pgn:
-            all_pgn_text = pgn + "\n\n" + all_pgn_text  # prepend so oldest first
+    if source == "pgn":
+        all_pgn_text = (req.pgn or "").strip()
+        if not all_pgn_text:
+            raise HTTPException(status_code=400, detail="Please paste at least one valid PGN game.")
+        if len(all_pgn_text) > 500_000:
+            raise HTTPException(status_code=400, detail="PGN payload too large (max 500 KB).")
+    else:
+        if not display_user or not re.match(r"^[a-zA-Z0-9_\-]+$", display_user):
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid username format. Only alphanumeric characters, underscores, and hyphens are permitted.",
+            )
+        if source == "lichess":
+            all_pgn_text = fetch_lichess_pgns(display_user, game_count)
+        else:
+            all_pgn_text = ""
+            months_to_fetch = get_months_to_fetch(6)
+            for year, month in months_to_fetch:
+                pgn = fetch_pgn_for_month(display_user, year, month)
+                if pgn:
+                    all_pgn_text = pgn + "\n\n" + all_pgn_text
 
     if not all_pgn_text.strip():
-        raise HTTPException(status_code=404, detail="No games found for this username.")
+        raise HTTPException(status_code=404, detail="No games found for this input.")
 
-    # Parse all games
     pgn_io = io.StringIO(all_pgn_text)
     raw_games = []
     while True:
@@ -768,12 +831,31 @@ def analyze(req: AnalyzeRequest, request: Request):
         raw_games.append(game)
 
     if not raw_games:
-        raise HTTPException(status_code=404, detail="Could not parse any games.")
+        raise HTTPException(status_code=404, detail="Could not parse any valid chess games from PGN.")
 
-    # Take the most recent N games
-    raw_games = raw_games[-game_count:]
+    # Lichess returns newest-first; reverse so chronological order matches Chess.com
+    if source == "lichess":
+        raw_games.reverse()
 
-    # Analyze with Stockfish
+    effective_limit = min(game_count, 20) if source == "pgn" else game_count
+    raw_games = raw_games[-effective_limit:]
+    if source == "pgn" and not display_user:
+        display_user = raw_games[0].headers.get("White", "PGN_Player") or "PGN_Player"
+
+    return raw_games, display_user, source
+
+
+@app.post("/analyze")
+def analyze(req: AnalyzeRequest, request: Request):
+    """
+    Main endpoint. Fetches recent games from Chess.com, Lichess, or pasted PGN,
+    analyzes them with Stockfish, and returns pattern report + blunder positions.
+    """
+    client_ip = request.client.host if request.client else "unknown"
+    check_rate_limit(client_ip)
+
+    raw_games, display_user, source = collect_raw_games(req)
+
     if not os.path.exists(STOCKFISH_PATH):
         logging.error("Stockfish not found when handling /analyze request. Checked: %s", STOCKFISH_PATH)
         raise HTTPException(
@@ -781,38 +863,119 @@ def analyze(req: AnalyzeRequest, request: Request):
             detail="Server misconfiguration: Stockfish engine is not available. Contact the administrator.",
         )
 
+    if not STOCKFISH_SEMAPHORE.acquire(timeout=30):
+        raise HTTPException(
+            status_code=503,
+            detail="Engine busy: maximum concurrent analyses reached. Please retry in a few seconds.",
+        )
+
     analyzed_games = []
     try:
         with chess.engine.SimpleEngine.popen_uci(STOCKFISH_PATH) as engine:
             for raw_game in raw_games:
-                pgn_str = str(raw_game)
-                result = analyze_game(pgn_str, engine, req.username)
+                result = analyze_game(str(raw_game), engine, display_user, fallback_white=(source == "pgn"))
                 if result:
                     analyzed_games.append(result)
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Stockfish error: {str(e)}")
+    finally:
+        STOCKFISH_SEMAPHORE.release()
 
-    # Build pattern report
-    report = build_pattern_report(analyzed_games, req.username)
-    report["games"] = analyzed_games  # include per-game data for the UI
+    if not analyzed_games:
+        raise HTTPException(status_code=404, detail="No matching games could be analyzed for this player.")
 
+    report = build_pattern_report(analyzed_games, display_user)
+    report["games"] = analyzed_games
     return report
 
 
+@app.post("/analyze/stream")
+def analyze_stream(req: AnalyzeRequest, request: Request):
+    """
+    SSE streaming endpoint that reports per-game Stockfish progress before sending the final report.
+    """
+    client_ip = request.client.host if request.client else "unknown"
+    check_rate_limit(client_ip)
+
+    raw_games, display_user, source = collect_raw_games(req)
+
+    if not os.path.exists(STOCKFISH_PATH):
+        logging.error("Stockfish not found when handling /analyze/stream request. Checked: %s", STOCKFISH_PATH)
+        raise HTTPException(
+            status_code=500,
+            detail="Server misconfiguration: Stockfish engine is not available. Contact the administrator.",
+        )
+
+    def event_generator():
+        total = len(raw_games)
+        if not STOCKFISH_SEMAPHORE.acquire(timeout=30):
+            yield f"data: {json.dumps({'type': 'error', 'detail': 'Engine busy: maximum concurrent analyses reached. Please retry shortly.'})}\n\n"
+            return
+        analyzed_games = []
+        try:
+            yield f"data: {json.dumps({'type': 'progress', 'stage': 'starting', 'current': 0, 'total': total, 'message': f'Loaded {total} game(s). Starting Stockfish depth-14...'})}\n\n"
+            with chess.engine.SimpleEngine.popen_uci(STOCKFISH_PATH) as engine:
+                for idx, raw_game in enumerate(raw_games, start=1):
+                    yield f"data: {json.dumps({'type': 'progress', 'stage': 'analyzing', 'current': idx, 'total': total, 'message': f'Analyzing game {idx} of {total}...'})}\n\n"
+                    result = analyze_game(str(raw_game), engine, display_user, fallback_white=(source == "pgn"))
+                    if result:
+                        analyzed_games.append(result)
+            if not analyzed_games:
+                yield f"data: {json.dumps({'type': 'error', 'detail': 'No matching games could be analyzed for this player.'})}\n\n"
+                return
+            report = build_pattern_report(analyzed_games, display_user)
+            report["games"] = analyzed_games
+            yield f"data: {json.dumps({'type': 'complete', 'data': report})}\n\n"
+        except Exception as e:
+            yield f"data: {json.dumps({'type': 'error', 'detail': f'Stockfish error: {str(e)}'})}\n\n"
+        finally:
+            STOCKFISH_SEMAPHORE.release()
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
 @app.get("/profile/{username}")
-def get_profile(username: str):
-    """Quick check that a Chess.com username exists."""
-    url = f"https://api.chess.com/pub/player/{username}"
+def get_profile(username: str, source: str = "chesscom"):
+    """Quick pre-check that a Chess.com or Lichess username exists and return avatar/metadata."""
+    if not re.match(r"^[a-zA-Z0-9_\-]+$", username):
+        raise HTTPException(status_code=400, detail="Invalid username format.")
+
+    src = (source or "chesscom").lower().strip()
     headers = {"User-Agent": "chess-coach-app/1.0"}
+
+    if src == "lichess":
+        url = f"https://lichess.org/api/user/{username}"
+        resp = requests.get(url, headers=headers, timeout=10)
+        if resp.status_code == 404:
+            raise HTTPException(status_code=404, detail="Username not found on Lichess")
+        if resp.status_code != 200:
+            raise HTTPException(status_code=502, detail=f"Lichess API error: {resp.status_code}")
+        data = resp.json()
+        return {
+            "username": data.get("username", username),
+            "avatar": "",
+            "country": data.get("profile", {}).get("country", ""),
+            "joined": int(data.get("createdAt", 0) / 1000) if data.get("createdAt") else 0,
+            "source": "lichess",
+        }
+
+    url = f"https://api.chess.com/pub/player/{username}"
     resp = requests.get(url, headers=headers, timeout=10)
     if resp.status_code == 404:
         raise HTTPException(status_code=404, detail="Username not found on Chess.com")
+    if resp.status_code != 200:
+        raise HTTPException(status_code=502, detail=f"Chess.com API error: {resp.status_code}")
     data = resp.json()
     return {
-        "username": data.get("username"),
+        "username": data.get("username", username),
         "avatar": data.get("avatar", ""),
         "country": data.get("country", ""),
         "joined": data.get("joined", 0),
+        "source": "chesscom",
     }
 
 

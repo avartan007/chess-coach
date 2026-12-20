@@ -41,7 +41,11 @@ const PERSONA_DETAILS = {
   },
 };
 
-function generateCoachReply(message, profile, username, games, persona) {
+function generateCoachReply(message, profile, username, games, persona, extra = {}) {
+  if (!games || games.length === 0) {
+    return 'No analyzed games are loaded yet. Return to the landing page to scan a Chess.com/Lichess account, paste a PGN, or launch the Sample Session so I can coach you from real engine telemetry.';
+  }
+
   const query = message.toLowerCase();
   const arche = profile?.archetype || 'The Universal Strategist';
   const player = profile?.famous_player || 'Bobby Fischer';
@@ -51,6 +55,19 @@ function generateCoachReply(message, profile, username, games, persona) {
   const rushing = profile?.rushing_blunders || 0;
   const chains = profile?.blunder_chains || 0;
   const queenDrop = profile?.queen_loss_drop || 0;
+  const castlingDelay = extra.castlingDelayPercent;
+  const pieceEntries = Object.entries(extra.pieceBlunders || {}).sort((a, b) => b[1] - a[1]);
+  const worstPiece = pieceEntries[0];
+
+  if (query.includes('piece') || query.includes('castle') || query.includes('king')) {
+    const pieceLine = worstPiece
+      ? `Your ${worstPiece[0]} is your most blunder-prone piece (${worstPiece[1]} major errors).`
+      : 'No single piece dominates your error counts.';
+    const castleLine = castlingDelay != null
+      ? ` You delayed castling past move 15 in ${castlingDelay}% of games.`
+      : '';
+    return `${pieceLine}${castleLine} Prioritize king safety by move 10 and verify piece defenders before advancing.`;
+  }
 
   if (query.includes('style') || query.includes('personality') || query.includes('who am i') || query.includes('diagnose')) {
     switch (persona) {
@@ -110,55 +127,70 @@ function generateCoachReply(message, profile, username, games, persona) {
 
   switch (persona) {
     case 'demon':
-      return `I LIKE THE ENERGY! We analyzed ${games.length} matches. Ask me about your Blunder Rate, Tilt Warnings, Worst Square, or Opening DNA!`;
+      return `I LIKE THE ENERGY! We analyzed ${games.length} matches. Ask me about your Blunder Rate, Piece Vulnerabilities, Tilt Warnings, Worst Square, or Opening DNA!`;
     case 'teacher':
-      return `That is an interesting question, my friend. Reflecting on our analysis of ${games.length} games, we see clear pathways of rated improvement. Would you like to explore your Chess Personality profile, Tilt composure, or Opening recommendations?`;
+      return `That is an interesting question, my friend. Reflecting on our analysis of ${games.length} games, we see clear pathways of rated improvement. Would you like to explore your Chess Personality profile, Piece Vulnerabilities, Tilt composure, or Opening recommendations?`;
     case 'brutal':
-      return `Look at your actual statistics across ${games.length} games. Ask about your blunders, playstyle, or opening recommendations if you want to climb.`;
+      return `Look at your actual statistics across ${games.length} games. Ask about your blunders, worst piece, playstyle, or opening recommendations if you want to climb.`;
     case 'grandmaster':
     default:
-      return `Across our sample of ${games.length} engine-evaluated games, your patterns point toward a solid strategic base with specific tactical bottlenecks. Ask me about your Playstyle metrics, Composure tilt ratings, or Opening recommendations.`;
+      return `Across our sample of ${games.length} engine-evaluated games, your patterns point toward a solid strategic base with specific tactical bottlenecks. Ask me about your Playstyle metrics, Vulnerable Pieces, Composure tilt ratings, or Opening recommendations.`;
   }
 }
 
 export default function CoachView() {
-  const { games, psychProfile, username, coachPersona } = useChessStore();
+  const {
+    games,
+    psychProfile,
+    username,
+    coachPersona,
+    pieceBlunders,
+    castlingDelayPercent,
+    coachMessages,
+    setCoachMessages,
+    clearCoachMessages,
+  } = useChessStore();
+
   const activePersona = PERSONA_DETAILS[coachPersona] || PERSONA_DETAILS.grandmaster;
 
-  const [messages, setMessages] = useState(() => [
-    {
-      id: `welcome-${coachPersona}`,
-      sender: 'coach',
-      personaId: coachPersona,
-      text: activePersona.greeting,
-      timestamp: new Date(),
-    },
-  ]);
   const [inputText, setInputText] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const chatEndRef = useRef(null);
   const prevPersonaRef = useRef(coachPersona);
 
+  // Seed initial welcome greeting if chat is empty
+  useEffect(() => {
+    if (!coachMessages || coachMessages.length === 0) {
+      setCoachMessages([
+        {
+          id: `welcome-${coachPersona}-${Date.now()}`,
+          sender: 'coach',
+          personaId: coachPersona,
+          text: activePersona.greeting,
+        },
+      ]);
+    }
+  }, [coachMessages, coachPersona, activePersona.greeting, setCoachMessages]);
+
   // Preserve chat history when switching personas — append a clean handoff greeting
   useEffect(() => {
     if (prevPersonaRef.current !== coachPersona) {
       prevPersonaRef.current = coachPersona;
-      setMessages(prev => [
+      setCoachMessages(prev => [
         ...prev,
         {
           id: `switch-${coachPersona}-${Date.now()}`,
           sender: 'coach',
           personaId: coachPersona,
           text: activePersona.greeting,
-          timestamp: new Date(),
         },
       ]);
     }
-  }, [coachPersona, activePersona.greeting]);
+  }, [coachPersona, activePersona.greeting, setCoachMessages]);
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, isTyping]);
+  }, [coachMessages, isTyping]);
 
   const handleSend = (textToSend) => {
     const text = (textToSend || inputText).trim();
@@ -170,51 +202,66 @@ export default function CoachView() {
       id: `user-${Date.now()}`,
       sender: 'user',
       text,
-      timestamp: new Date(),
     };
 
-    setMessages(prev => [...prev, userMsg]);
+    setCoachMessages(prev => [...prev, userMsg]);
     if (!textToSend) setInputText('');
     setIsTyping(true);
 
     setTimeout(() => {
-      const replyText = generateCoachReply(text, psychProfile, username, games, coachPersona);
+      const replyText = generateCoachReply(text, psychProfile, username, games, coachPersona, {
+        pieceBlunders,
+        castlingDelayPercent,
+      });
       playSynthSound('brilliancy');
       setIsTyping(false);
-      setMessages(prev => [
+      setCoachMessages(prev => [
         ...prev,
         {
           id: `coach-${Date.now()}`,
           sender: 'coach',
           personaId: coachPersona,
           text: replyText,
-          timestamp: new Date(),
         },
       ]);
-    }, 650);
+    }, 450);
   };
 
   const PRESET_QUERIES = [
     { text: 'Analyze my playstyle DNA', label: 'Playstyle DNA' },
     { text: 'Why do I keep rushing my moves?', label: 'Pacing & Rushing' },
+    { text: 'Which piece gets me in trouble most?', label: 'Vulnerable Piece' },
     { text: 'Explain my worst board coordinate error', label: 'Worst Hotspot' },
     { text: 'How can I prevent emotional tilt?', label: 'Composure & Tilt' },
     { text: 'Recommended openings for my style', label: 'Opening DNA' },
   ];
 
+  const messages = coachMessages || [];
+
   return (
     <div className="h-full flex flex-col p-4 sm:p-6 lg:overflow-hidden max-w-6xl mx-auto">
       {/* View Header */}
-      <div className="mb-4 sm:mb-6 shrink-0 flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-3">
-        <h2 className="font-outfit text-xl sm:text-2xl font-800 text-[#F7EFE4]">AI Coaching Assistant</h2>
-        <span className="font-mono text-xs text-[#A68B76]">
-          {username ? `${username} · ` : ''}{activePersona.title}
-        </span>
+      <div className="mb-4 sm:mb-6 shrink-0 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div className="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-3">
+          <h2 className="font-outfit text-xl sm:text-2xl font-800 text-[#F7EFE4]">Telemetry Coach</h2>
+          <span className="font-mono text-xs text-[#A68B76]">
+            {username ? `${username} · ` : ''}{activePersona.title}
+          </span>
+        </div>
+        {messages.length > 1 && (
+          <button
+            type="button"
+            onClick={clearCoachMessages}
+            className="text-xs font-mono text-[#A68B76] hover:text-[#F7EFE4] bg-white/[0.04] border border-white/[0.08] rounded-lg px-3 py-1.5 min-h-[36px] cursor-pointer self-start sm:self-auto transition-colors"
+          >
+            Reset Chat
+          </button>
+        )}
       </div>
 
       {/* Responsive Two-Column Layout */}
       <div className="flex-1 flex flex-col lg:flex-row gap-4 sm:gap-6 min-h-0">
-        {/* Coach Bio (compact banner on mobile, sidebar on desktop) */}
+        {/* Coach Bio */}
         <motion.aside
           initial={{ opacity: 0, x: -16 }}
           animate={{ opacity: 1, x: 0 }}
@@ -249,20 +296,20 @@ export default function CoachView() {
 
           <div className="hidden lg:block glass rounded-xl p-4 border border-white/[0.05] bg-black/25">
             <div className="text-[11px] font-mono font-700 uppercase tracking-wider text-[#A68B76] mb-2.5">
-              Coach Details &amp; State
+              Coach Engine State
             </div>
             <div className="space-y-1.5 font-mono text-xs text-[#C9B39E]">
               <div className="flex justify-between gap-2">
                 <span>Active Core:</span>
-                <span className="text-[#F7DAC4]">Stockfish 16 + RAG</span>
+                <span className="text-[#F7DAC4]">Stockfish 16 Telemetry</span>
               </div>
               <div className="flex justify-between gap-2">
-                <span>Persona State:</span>
-                <span style={{ color: activePersona.color }}>Locked-In</span>
+                <span>Response Mode:</span>
+                <span style={{ color: activePersona.color }}>Rule-Based</span>
               </div>
               <div className="flex justify-between gap-2">
-                <span>Personal Memory:</span>
-                <span className="text-[#4FAE78] whitespace-nowrap">Active ({games.length})</span>
+                <span>Session Memory:</span>
+                <span className="text-[#4FAE78] whitespace-nowrap">Saved ({games.length}g)</span>
               </div>
             </div>
           </div>
@@ -354,7 +401,7 @@ export default function CoachView() {
               aria-label={`Ask ${activePersona.name} a question`}
               value={inputText}
               onChange={e => setInputText(e.target.value)}
-              placeholder={`Type a question for ${activePersona.name}…`}
+              placeholder={`Ask about blunders, pieces, tilt, or openings…`}
               className="flex-1 bg-black/45 border border-white/[0.12] rounded-xl px-4 py-3 min-h-[46px] text-base sm:text-sm text-[#F7EFE4] focus:border-amber/60 placeholder-[#A68B76] transition-[transform,opacity,background-color,border-color,color,box-shadow]"
             />
             <button

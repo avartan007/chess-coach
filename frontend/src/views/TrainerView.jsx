@@ -1,8 +1,8 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import useChessStore from '../store/useChessStore';
 import Board2D from '../components/UI/Board2D';
-import { formatUciMove } from '../api/api';
+import { formatUciMove, exportBlundersToPgn } from '../api/api';
 
 // ── Simple FEN parser ─────────────────────────────────────
 
@@ -226,21 +226,30 @@ function TrainerBoard({ pos }) {
 
 export default function TrainerView() {
   const {
-    positions, trainerIdx, trainerRevealed, trainerChosen, trainerScore, trainerDone, trainerRevealedSet,
+    positions, username, trainerIdx, trainerRevealed, trainerChosen, trainerScore, trainerDone, trainerRevealedSet,
     revealTrainer, navTrainer, setTrainerIdx, resetTrainer,
   } = useChessStore();
 
-  const pos = positions[trainerIdx];
-  const total = positions.length;
-  const solvedCount = trainerDone.size;
+  const [warmUpOnly, setWarmUpOnly] = useState(false);
+  const [pgnExported, setPgnExported] = useState(false);
+
+  const visiblePositions = useMemo(
+    () => (warmUpOnly ? positions.slice(0, Math.min(3, positions.length)) : positions),
+    [positions, warmUpOnly]
+  );
+
+  const safeIdx = Math.min(trainerIdx, Math.max(0, visiblePositions.length - 1));
+  const pos = visiblePositions[safeIdx];
+  const total = visiblePositions.length;
+  const solvedCount = visiblePositions.filter((_, i) => trainerDone.has(i)).length;
   const pct = total > 0 ? Math.round((solvedCount / total) * 100) : 0;
 
-  // All stages unlocked for learner flexibility; clearly show Solved vs Revealed vs Unplayed
+  // All stages unlocked for learner flexibility; ordered by cp_loss severity
   const weeks = useMemo(() => {
     const list = [];
     let wIdx = 1;
     for (let i = 0; i < total; i += 5) {
-      const items = positions.slice(i, i + 5).map((p, subIdx) => {
+      const items = visiblePositions.slice(i, i + 5).map((p, subIdx) => {
         const globalIdx = i + subIdx;
         return {
           ...p,
@@ -251,15 +260,15 @@ export default function TrainerView() {
         };
       });
 
-      let title = 'Defensive Basics';
-      if (wIdx === 2) title = 'Tactical Coordination';
-      else if (wIdx >= 3) title = 'Advanced Calculation';
+      let title = warmUpOnly ? '3-Min Warm-Up (Worst 3)' : 'Highest-Impact Blunders';
+      if (!warmUpOnly && wIdx === 2) title = 'Tactical Coordination';
+      else if (!warmUpOnly && wIdx >= 3) title = 'Precision Calculation';
 
       list.push({ num: wIdx, title, items });
       wIdx++;
     }
     return list;
-  }, [positions, total, trainerDone, trainerRevealedSet]);
+  }, [visiblePositions, total, trainerDone, trainerRevealedSet, warmUpOnly]);
 
   if (!pos) return (
     <div className="flex items-center justify-center min-h-[60vh] text-[#A68B76] font-mono text-sm px-4 text-center">
@@ -269,12 +278,43 @@ export default function TrainerView() {
 
   const bestLabel = pos.bestLabel || formatUciMove(pos.best, pos.fen);
 
+  const handleExportPgn = () => {
+    exportBlundersToPgn(visiblePositions, username);
+    setPgnExported(true);
+    setTimeout(() => setPgnExported(false), 2500);
+  };
+
   return (
     <div className="flex flex-col lg:flex-row lg:h-full lg:overflow-hidden">
       {/* Left sidebar: Adaptive Roadmap */}
       <aside className="w-full lg:w-60 xl:w-64 shrink-0 border-b lg:border-b-0 lg:border-r border-white/[0.08] flex flex-col">
         <div className="px-4 sm:px-5 py-4 border-b border-white/[0.08] shrink-0">
           <div className="text-xs font-mono uppercase tracking-[1.6px] text-[#A68B76] mb-2 font-700">Adaptive Roadmap</div>
+
+          {/* 3-Min Warm-Up vs All Drills toggle */}
+          {positions.length > 3 && (
+            <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-black/30 border border-white/[0.08] mb-3">
+              <button
+                type="button"
+                onClick={() => { setWarmUpOnly(false); }}
+                className={`py-1.5 rounded text-[11px] font-mono font-700 cursor-pointer border-0 transition-colors ${
+                  !warmUpOnly ? 'bg-[#E27D38] text-[#0A0805]' : 'bg-transparent text-[#A68B76] hover:text-[#F7EFE4]'
+                }`}
+              >
+                All ({positions.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => { setWarmUpOnly(true); if (trainerIdx >= 3) setTrainerIdx(0); }}
+                className={`py-1.5 rounded text-[11px] font-mono font-700 cursor-pointer border-0 transition-colors ${
+                  warmUpOnly ? 'bg-[#E27D38] text-[#0A0805]' : 'bg-transparent text-[#A68B76] hover:text-[#F7EFE4]'
+                }`}
+              >
+                ⚡ Warm-Up (3)
+              </button>
+            </div>
+          )}
+
           <div className="h-1.5 bg-white/[0.08] rounded-full overflow-hidden">
             <div className="h-full bg-amber rounded-full transition-[transform,opacity,background-color,border-color,color,box-shadow]" style={{ width: `${pct}%` }} />
           </div>
@@ -289,7 +329,7 @@ export default function TrainerView() {
           {weeks.map(week => (
             <div key={week.num} className="flex lg:flex-col gap-2 shrink-0">
               <div className="hidden lg:flex px-2 text-[11px] font-mono uppercase tracking-wider text-[#A68B76] justify-between">
-                <span>Week {week.num}: {week.title}</span>
+                <span>{warmUpOnly ? week.title : `Week ${week.num}: ${week.title}`}</span>
               </div>
 
               <div className="flex lg:flex-col gap-1.5">
@@ -299,7 +339,7 @@ export default function TrainerView() {
                     type="button"
                     onClick={() => setTrainerIdx(item.globalIdx)}
                     className={`min-w-[140px] lg:min-w-0 lg:w-full text-left px-3 py-2.5 min-h-[48px] rounded-xl border transition-[transform,opacity,background-color,border-color,color,box-shadow] text-xs flex items-center justify-between gap-2 cursor-pointer ${
-                      item.globalIdx === trainerIdx
+                      item.globalIdx === safeIdx
                         ? 'bg-amber/[0.12] border-amber/45 text-amber font-700 shadow-sm'
                         : item.isSolved
                           ? 'bg-[rgba(79,174,120,0.06)] border-[rgba(79,174,120,0.22)] text-[#4FAE78] hover:bg-[rgba(79,174,120,0.12)]'
@@ -342,7 +382,7 @@ export default function TrainerView() {
       <div className="flex-1 flex flex-col items-center justify-center gap-4 p-4 sm:p-6 min-w-0 lg:overflow-y-auto">
         <AnimatePresence mode="wait">
           <motion.div
-            key={`instr-${trainerIdx}-${trainerRevealed}`}
+            key={`instr-${safeIdx}-${trainerRevealed}`}
             initial={{ opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 8 }}
@@ -408,21 +448,28 @@ export default function TrainerView() {
           <div className="flex gap-2">
             <button
               type="button"
-              onClick={() => navTrainer(-1)}
-              disabled={trainerIdx === 0}
+              onClick={() => navTrainer(-1, total)}
+              disabled={safeIdx === 0}
               className="flex-1 glass rounded-xl py-3 min-h-[44px] text-sm font-700 text-[#C9B39E] hover:text-amber hover:border-amber/35 transition-[transform,opacity,background-color,border-color,color,box-shadow] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
             >
               ← Prev
             </button>
             <button
               type="button"
-              onClick={() => navTrainer(1)}
-              disabled={trainerIdx >= total - 1}
+              onClick={() => navTrainer(1, total)}
+              disabled={safeIdx >= total - 1}
               className="flex-1 btn-primary rounded-xl py-3 min-h-[44px] text-sm disabled:opacity-35 disabled:cursor-not-allowed disabled:transform-none"
             >
               Next →
             </button>
           </div>
+          <button
+            type="button"
+            onClick={handleExportPgn}
+            className="glass rounded-xl py-2.5 min-h-[42px] text-xs font-mono text-[#C9B39E] hover:text-[#F7EFE4] hover:border-amber/40 transition-colors cursor-pointer"
+          >
+            {pgnExported ? '✓ Exported .pgn' : '↓ Export Drills (.pgn)'}
+          </button>
         </div>
 
         {/* Progress */}
@@ -431,7 +478,7 @@ export default function TrainerView() {
           <div className="flex flex-col gap-2">
             <div className="flex justify-between text-xs">
               <span className="text-[#C9B39E]">Current Stage</span>
-              <span className="font-mono text-[#F7DAC4]">{trainerIdx + 1}/{total}</span>
+              <span className="font-mono text-[#F7DAC4]">{safeIdx + 1}/{total}</span>
             </div>
             <div className="h-2 bg-white/[0.06] rounded-full overflow-hidden">
               <motion.div

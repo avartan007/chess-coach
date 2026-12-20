@@ -11,14 +11,17 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 # Stockfish is not pip-installable; install the distro binary.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends stockfish \
- && rm -rf /var/lib/apt/lists/*
+ && rm -rf /var/lib/apt/lists/* \
+ && useradd --create-home --shell /bin/bash appuser
 
 WORKDIR /app
 
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY main.py ./
+COPY --chown=appuser:appuser main.py ./
+
+USER appuser
 
 EXPOSE 8000
 

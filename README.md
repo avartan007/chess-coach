@@ -121,7 +121,7 @@ The application executes in a clean, decoupled data pipeline:
 
 > "As a Computer Science Engineering student and a chess enthusiast, I wanted to build a practical tool that helps players learn from their own real matches rather than solving abstract, randomized puzzles. Building this project allowed me to combine my interest in chess with my passion for full-stack software engineering. It served as an excellent exercise in writing clear asynchronous Python gateways, executing multi-process engine pipelines, managing high-performance WebGL renders in React, and designing clean user experiences. I wanted to showcase a project that is technically robust, clearly structured, and easy to deploy."
 > 
-> — **[Your Name]** (Computer Science & Engineering Student)
+> — **Avartan Athlay** (Computer Science & Engineering)
 
 ---
 

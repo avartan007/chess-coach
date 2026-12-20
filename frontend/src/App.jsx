@@ -1,7 +1,14 @@
-import React, { useEffect, Suspense, lazy } from 'react';
+import React, { useEffect, useRef, Suspense, lazy } from 'react';
 import useChessStore from './store/useChessStore';
 import { useScrollProgress } from './hooks/useScrollProgress';
-import { analyzeGames, saveSession, loadSession, transformApiData, DEMO_SESSION_DATA } from './api/api';
+import {
+  fetchProfile,
+  analyzeGamesStream,
+  saveSession,
+  loadSession,
+  transformApiData,
+  DEMO_SESSION_DATA,
+} from './api/api';
 import NavBar from './components/UI/NavBar';
 
 // Lazy-load heavy components
@@ -27,34 +34,77 @@ function LandingPage({ scrollProgress, onStart }) {
   );
 }
 
-function LoadingScreen({ username }) {
+function LoadingScreen({ username, profile, progress, onCancel }) {
+  const total = progress?.total || 0;
+  const current = progress?.current || 0;
+  const pct = total > 0 ? Math.min(98, Math.round((current / total) * 100)) : 0;
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-chess-bg px-4"
       role="status"
       aria-live="polite"
     >
-      <div className="glass rounded-2xl p-8 sm:p-14 text-center max-w-md w-full">
-        <div className="text-6xl sm:text-7xl mb-6 animate-float filter drop-shadow-lg" style={{ color: '#E27D38' }} aria-hidden="true">♚</div>
-        <h2 className="font-outfit text-2xl font-700 mb-3">
+      <div className="glass rounded-2xl p-8 sm:p-12 text-center max-w-md w-full">
+        {profile?.avatar ? (
+          <img
+            src={profile.avatar}
+            alt={`${username} avatar`}
+            className="w-20 h-20 rounded-full mx-auto mb-5 border-2 border-amber/60 shadow-lg object-cover"
+          />
+        ) : (
+          <div className="text-6xl sm:text-7xl mb-5 animate-float filter drop-shadow-lg" style={{ color: '#E27D38' }} aria-hidden="true">
+            ♚
+          </div>
+        )}
+
+        <h2 className="font-outfit text-2xl font-700 mb-2">
           Analyzing{' '}
-          <span className="text-amber">{username}</span>
+          <span className="text-amber">{profile?.username || username}</span>
         </h2>
-        <p className="text-[#C9B39E] text-sm mb-2">
-          Fetching recent games from Chess.com…
+
+        <p className="text-[#C9B39E] text-sm mb-3">
+          {progress?.message || 'Fetching recent games and initializing Stockfish depth-14…'}
         </p>
-        <p className="text-[#A68B76] text-xs leading-relaxed">
-          Running Stockfish depth-14 evaluation. This takes 10–30 seconds depending on game length.
+
+        {total > 0 ? (
+          <div className="mt-4 mb-2">
+            <div className="h-2 bg-white/[0.08] rounded-full overflow-hidden">
+              <div
+                className="h-full bg-amber rounded-full transition-all duration-300"
+                style={{ width: `${Math.max(8, pct)}%` }}
+              />
+            </div>
+            <div className="flex justify-between text-[11px] font-mono text-[#A68B76] mt-2">
+              <span>Game {current} / {total}</span>
+              <span>{pct}%</span>
+            </div>
+          </div>
+        ) : (
+          <div className="mt-6 flex gap-1.5 justify-center" aria-hidden="true">
+            {[0, 1, 2, 3, 4].map(i => (
+              <div
+                key={i}
+                className="w-1.5 h-1.5 rounded-full bg-amber"
+                style={{ animation: `pulse-glow 1.2s ease-in-out ${i * 0.18}s infinite` }}
+              />
+            ))}
+          </div>
+        )}
+
+        <p className="text-[#A68B76] text-xs leading-relaxed mt-4">
+          Cached position-reuse evaluation cuts Stockfish CPU time in half while keeping full depth-14 accuracy.
         </p>
-        <div className="mt-8 flex gap-1.5 justify-center" aria-hidden="true">
-          {[0, 1, 2, 3, 4].map(i => (
-            <div
-              key={i}
-              className="w-1.5 h-1.5 rounded-full bg-amber"
-              style={{ animation: `pulse-glow 1.2s ease-in-out ${i * 0.18}s infinite` }}
-            />
-          ))}
-        </div>
+
+        {onCancel && (
+          <button
+            type="button"
+            onClick={onCancel}
+            className="mt-5 px-4 py-2 min-h-[40px] rounded-xl text-xs font-mono text-[#C9B39E] bg-white/[0.05] border border-white/[0.12] hover:text-[#F7EFE4] hover:border-amber/40 transition-colors cursor-pointer"
+          >
+            Cancel Analysis
+          </button>
+        )}
       </div>
     </div>
   );
@@ -64,13 +114,28 @@ export default function App() {
   const {
     currentView,
     lastUsername,
+    playerProfile,
+    loadingProgress,
     setCurrentView,
     setAnalysisData,
     setAnalysisError,
     setLastUsername,
+    setPlayerProfile,
+    setLoadingProgress,
   } = useChessStore();
 
   const { scrollProgress } = useScrollProgress();
+  const abortControllerRef = useRef(null);
+
+  const handleCancelAnalysis = () => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
+    setLoadingProgress(null);
+    setAnalysisError('');
+    setCurrentView('landing');
+  };
 
   // Handle keyboard navigation in analysis view
   useEffect(() => {
@@ -88,12 +153,17 @@ export default function App() {
     return () => window.removeEventListener('keydown', handler);
   }, [currentView]);
 
-  const handleStart = async ({ username, count, fromCache, fromDemo }) => {
+  const handleStart = async ({ username = '', count = 10, source = 'chesscom', pgn = '', fromCache, fromDemo }) => {
     setAnalysisError('');
 
     if (fromDemo) {
-      const { games, positions, psychProfile, totalMissedBrilliancies } = transformApiData(DEMO_SESSION_DATA, DEMO_SESSION_DATA.username);
-      setAnalysisData({ games, positions, apiData: DEMO_SESSION_DATA, username: DEMO_SESSION_DATA.username, psychProfile, totalMissedBrilliancies });
+      const transformed = transformApiData(DEMO_SESSION_DATA, DEMO_SESSION_DATA.username);
+      setAnalysisData({
+        ...transformed,
+        apiData: DEMO_SESSION_DATA,
+        username: DEMO_SESSION_DATA.username,
+        playerProfile: null,
+      });
       setCurrentView('analysis');
       return;
     }
@@ -101,8 +171,13 @@ export default function App() {
     if (fromCache) {
       const cached = loadSession();
       if (cached?.username && cached?.apiData) {
-        const { games, positions, psychProfile, totalMissedBrilliancies } = transformApiData(cached.apiData, cached.username);
-        setAnalysisData({ games, positions, apiData: cached.apiData, username: cached.username, psychProfile, totalMissedBrilliancies });
+        const transformed = transformApiData(cached.apiData, cached.username);
+        setAnalysisData({
+          ...transformed,
+          apiData: cached.apiData,
+          username: cached.username,
+          playerProfile: cached.profile || null,
+        });
         setCurrentView('analysis');
         return;
       }
@@ -110,16 +185,65 @@ export default function App() {
       return;
     }
 
+    const displayLabel = source === 'pgn' ? (username || 'PGN Game') : username;
     setLastUsername(username);
+    setPlayerProfile(null);
+    setLoadingProgress({
+      stage: 'profile',
+      current: 0,
+      total: 0,
+      message: source === 'pgn' ? 'Parsing pasted PGN…' : `Verifying ${username} on ${source === 'lichess' ? 'Lichess' : 'Chess.com'}…`,
+    });
     setCurrentView('loading');
+
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
     try {
-      const data = await analyzeGames(username, count);
-      saveSession(username, data);
-      const { games, positions, psychProfile, totalMissedBrilliancies } = transformApiData(data, username);
-      setAnalysisData({ games, positions, apiData: data, username, psychProfile, totalMissedBrilliancies });
+      let profile = null;
+      if (source === 'chesscom' || source === 'lichess') {
+        profile = await fetchProfile(username, source, controller.signal);
+        setPlayerProfile(profile);
+        setLoadingProgress({
+          stage: 'fetching',
+          current: 0,
+          total: 0,
+          message: `Found ${profile.username}! Fetching recent games…`,
+        });
+      }
+
+      const data = await analyzeGamesStream({
+        username,
+        gameCount: count,
+        source,
+        pgn,
+        signal: controller.signal,
+        onProgress: (prog) => setLoadingProgress(prog),
+      });
+
+      abortControllerRef.current = null;
+      const resolvedUser = data.username || displayLabel;
+      saveSession(resolvedUser, data, profile);
+      const transformed = transformApiData(data, resolvedUser);
+      setAnalysisData({
+        ...transformed,
+        apiData: data,
+        username: resolvedUser,
+        playerProfile: profile,
+      });
       setCurrentView('analysis');
     } catch (err) {
+      abortControllerRef.current = null;
+      if (err?.name === 'AbortError') {
+        setLoadingProgress(null);
+        setCurrentView('landing');
+        return;
+      }
       const msg = err?.message || 'An error occurred while analyzing games. Please try again.';
+      setLoadingProgress(null);
       setAnalysisError(msg);
       setCurrentView('landing');
       throw err;
@@ -141,7 +265,12 @@ export default function App() {
 
       {/* Loading screen (overlay) */}
       {isLoading && (
-        <LoadingScreen username={lastUsername || '…'} />
+        <LoadingScreen
+          username={lastUsername || 'PGN Game'}
+          profile={playerProfile}
+          progress={loadingProgress}
+          onCancel={handleCancelAnalysis}
+        />
       )}
 
       {/* Navigation — always visible except during loading */}

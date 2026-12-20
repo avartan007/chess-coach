@@ -1,6 +1,136 @@
-import React, { useRef, useEffect, useMemo } from 'react';
+import React, { useRef, useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import useChessStore from '../store/useChessStore';
+
+// ── Shareable Archetype PNG Card Generator ──────────────────
+
+function downloadArchetypeCard({ username, profile, winPct, avgAcc, blRate, gamesCount }) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1200;
+  canvas.height = 630;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  // Background gradient
+  const bg = ctx.createLinearGradient(0, 0, 1200, 630);
+  bg.addColorStop(0, '#140E0A');
+  bg.addColorStop(0.55, '#1D140E');
+  bg.addColorStop(1, '#0B0806');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 1200, 630);
+
+  // Subtle amber glow
+  const glow = ctx.createRadialGradient(930, 210, 20, 930, 210, 380);
+  glow.addColorStop(0, 'rgba(226, 125, 56, 0.22)');
+  glow.addColorStop(1, 'rgba(226, 125, 56, 0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, 1200, 630);
+
+  // Outer border
+  ctx.strokeStyle = 'rgba(226, 125, 56, 0.38)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(28, 28, 1144, 574);
+
+  // Brand tag
+  ctx.fillStyle = '#E27D38';
+  ctx.font = 'bold 18px monospace';
+  ctx.fillText('CHESS COACH OS · PLAYSTYLE DNA', 68, 86);
+
+  ctx.fillStyle = '#A68B76';
+  ctx.font = '18px monospace';
+  ctx.fillText(`${username || 'Player'} · ${gamesCount} games analyzed`, 68, 120);
+
+  // Archetype headline (clamped to left column maxWidth=650 to avoid trait-bar overlap)
+  ctx.fillStyle = '#F7EFE4';
+  ctx.font = 'bold 54px sans-serif';
+  ctx.fillText(profile.archetype || 'The Universal Strategist', 68, 204, 650);
+
+  ctx.fillStyle = '#E27D38';
+  ctx.font = 'bold 24px monospace';
+  ctx.fillText(`Grandmaster Match: ${profile.famous_player || 'Bobby Fischer'}`, 68, 248, 650);
+
+  // Wrapped description
+  ctx.fillStyle = '#C9B39E';
+  ctx.font = '20px sans-serif';
+  const words = (profile.description || '').split(' ');
+  let line = '';
+  let y = 300;
+  for (const w of words) {
+    const test = line ? `${line} ${w}` : w;
+    if (ctx.measureText(test).width > 640) {
+      ctx.fillText(line, 68, y);
+      line = w;
+      y += 30;
+    } else {
+      line = test;
+    }
+  }
+  if (line) ctx.fillText(line, 68, y);
+
+  // KPI Boxes
+  const kpis = [
+    { label: 'WIN RATE', val: `${winPct}%`, color: winPct >= 50 ? '#4FAE78' : '#E86A50' },
+    { label: 'AVG ACCURACY', val: `${avgAcc}`, color: '#F7DAC4' },
+    { label: 'BLUNDER RATE', val: `${blRate}%`, color: blRate < 3 ? '#4FAE78' : '#E09A42' },
+  ];
+  kpis.forEach((k, idx) => {
+    const x = 68 + idx * 215;
+    ctx.fillStyle = 'rgba(255,255,255,0.04)';
+    ctx.fillRect(x, 425, 195, 110);
+    ctx.strokeStyle = 'rgba(226,125,56,0.22)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x, 425, 195, 110);
+
+    ctx.fillStyle = '#A68B76';
+    ctx.font = 'bold 13px monospace';
+    ctx.fillText(k.label, x + 18, 456);
+
+    ctx.fillStyle = k.color;
+    ctx.font = 'bold 38px monospace';
+    ctx.fillText(k.val, x + 18, 508);
+  });
+
+  // Right column: 5 trait bars
+  const traits = [
+    { label: 'AGGRESSION', val: profile.aggression || 50 },
+    { label: 'COMPLEXITY', val: profile.complexity || 50 },
+    { label: 'PATIENCE', val: profile.patience || 50 },
+    { label: 'DEPTH', val: profile.depth || 50 },
+    { label: 'KING SAFETY', val: profile.safety || 50 },
+  ];
+  ctx.fillStyle = '#A68B76';
+  ctx.font = 'bold 15px monospace';
+  ctx.fillText('TACTICAL PROFILE', 770, 170);
+
+  traits.forEach((t, idx) => {
+    const ty = 215 + idx * 66;
+    ctx.fillStyle = '#C9B39E';
+    ctx.font = 'bold 15px monospace';
+    ctx.fillText(t.label, 770, ty);
+
+    ctx.fillStyle = '#F7DAC4';
+    ctx.fillText(`${t.val}`, 1095, ty);
+
+    ctx.fillStyle = 'rgba(255,255,255,0.08)';
+    ctx.fillRect(770, ty + 14, 360, 12);
+
+    ctx.fillStyle = '#E27D38';
+    ctx.fillRect(770, ty + 14, Math.round((t.val / 100) * 360), 12);
+  });
+
+  // Footer
+  ctx.fillStyle = '#8A6D5B';
+  ctx.font = '15px monospace';
+  ctx.fillText('Stockfish 16 Depth-14 Analysis · chesscoach.os', 68, 578);
+
+  const link = document.createElement('a');
+  const safeName = (username || 'player').replace(/[^a-zA-Z0-9_-]/g, '_');
+  link.download = `${safeName}-chess-archetype.png`;
+  link.href = canvas.toDataURL('image/png');
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+}
 
 // ── Metric calculations ────────────────────────────────────
 
@@ -16,7 +146,6 @@ function computeMetrics(games, positions) {
   const winPct = Math.round((wins / games.length) * 100);
   const blRate = ((allMq.blunder / totalMoves) * 100).toFixed(1);
 
-  // Tactical hotspot (target square of missed tactics / blunders)
   const squareTally = {};
   positions.forEach(pos => {
     const sq = pos.best && pos.best.length >= 4
@@ -31,7 +160,6 @@ function computeMetrics(games, positions) {
     if (squareTally[sq] > worstCount) { worstSq = sq; worstCount = squareTally[sq]; }
   }
 
-  // Opening deviation depth
   let depthSum = 0, devGames = 0;
   games.forEach(g => {
     let firstDev = -1;
@@ -45,7 +173,6 @@ function computeMetrics(games, positions) {
   });
   const avgDeviation = devGames > 0 ? (depthSum / devGames).toFixed(1) : 'N/A';
 
-  // Game phase blunder distribution (now populated via preserved m.phase!)
   const phaseBl = { opening: 0, middlegame: 0, endgame: 0 };
   games.forEach(g => {
     g.moves.forEach(m => {
@@ -120,7 +247,7 @@ function AccuracyTrend({ games }) {
   );
 }
 
-// ── Custom SVG Radar Chart (expanded viewBox so labels never clip) ──
+// ── Custom SVG Radar Chart ──
 
 function RadarChart({ profile }) {
   if (!profile) return null;
@@ -270,15 +397,22 @@ function QualityRow({ icon, name, color, count, total }) {
 
 // ── Phase bar ──────────────────────────────────────────────
 
-function PhaseBar({ label, count, total, color }) {
+function PhaseBar({ label, count, mistakes = 0, total, color }) {
   const pct = Math.round((count / total) * 100);
   return (
-    <div className="flex items-center gap-3 mb-3">
-      <span className="text-xs text-[#C9B39E] w-24 shrink-0">{label}</span>
-      <div className="flex-1 h-2 bg-white/[0.06] rounded-full overflow-hidden">
-        <div className="h-full rounded-full" style={{ width: `${pct}%`, background: color }} />
+    <div className="mb-3">
+      <div className="flex items-center gap-3">
+        <span className="text-xs text-[#C9B39E] w-24 shrink-0">{label}</span>
+        <div className="flex-1 h-2 bg-white/[0.06] rounded-full overflow-hidden">
+          <div className="h-full rounded-full" style={{ width: `${pct}%`, background: color }} />
+        </div>
+        <span className="font-mono text-xs w-9 text-right" style={{ color }}>{pct}%</span>
       </div>
-      <span className="font-mono text-xs w-9 text-right" style={{ color }}>{pct}%</span>
+      {mistakes > 0 && (
+        <div className="text-[11px] font-mono text-[#A68B76] pl-[108px] mt-0.5">
+          {count} blunders · {mistakes} mistakes
+        </div>
+      )}
     </div>
   );
 }
@@ -286,12 +420,30 @@ function PhaseBar({ label, count, total, color }) {
 // ── Main view ──────────────────────────────────────────────
 
 export default function PatternsView() {
-  const { games, positions, username, psychProfile, totalMissedBrilliancies } = useChessStore();
+  const {
+    games,
+    positions,
+    username,
+    psychProfile,
+    totalMissedBrilliancies,
+    insights,
+    pieceBlunders,
+    mistakesByPhase,
+    castlingDelayPercent,
+  } = useChessStore();
+
+  const [cardSaved, setCardSaved] = useState(false);
 
   const metrics = useMemo(
     () => computeMetrics(games, positions),
     [games, positions]
   );
+
+  const sortedPieces = useMemo(() => {
+    const entries = Object.entries(pieceBlunders || {}).filter(([, c]) => c > 0);
+    entries.sort((a, b) => b[1] - a[1]);
+    return entries;
+  }, [pieceBlunders]);
 
   if (!games.length) return (
     <div className="flex items-center justify-center min-h-[60vh] text-[#A68B76] font-mono text-sm px-4 text-center">
@@ -327,14 +479,38 @@ export default function PatternsView() {
     queen_loss_drop: 0, rushing_blunders: 0, blunder_chains: 0,
   };
 
+  const maxPieceCount = sortedPieces.length > 0 ? sortedPieces[0][1] : 1;
+
+  const handleShareCard = () => {
+    downloadArchetypeCard({
+      username,
+      profile,
+      winPct,
+      avgAcc,
+      blRate,
+      gamesCount: games.length,
+    });
+    setCardSaved(true);
+    setTimeout(() => setCardSaved(false), 2500);
+  };
+
   return (
     <div className="h-full overflow-y-auto p-4 sm:p-6">
       {/* Header */}
-      <div className="mb-6 flex flex-col sm:flex-row sm:items-baseline gap-1.5 sm:gap-3 max-w-6xl mx-auto">
-        <h2 className="font-outfit text-xl sm:text-2xl font-800 text-[#F7EFE4]">Chess Performance Intelligence</h2>
-        <span className="font-mono text-xs text-[#A68B76]">
-          {username} · {games.length} {games.length === 1 ? 'game' : 'games'} scanned
-        </span>
+      <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 max-w-6xl mx-auto">
+        <div className="flex flex-col sm:flex-row sm:items-baseline gap-1.5 sm:gap-3">
+          <h2 className="font-outfit text-xl sm:text-2xl font-800 text-[#F7EFE4]">Chess Performance Intelligence</h2>
+          <span className="font-mono text-xs text-[#A68B76]">
+            {username} · {games.length} {games.length === 1 ? 'game' : 'games'} scanned
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={handleShareCard}
+          className="btn-secondary !py-2 !px-4 !min-h-[42px] text-xs font-mono self-start sm:self-auto"
+        >
+          {cardSaved ? '✓ Archetype PNG Saved' : '↓ Share Archetype Card (.png)'}
+        </button>
       </div>
 
       {/* Responsive Bento grid */}
@@ -359,10 +535,10 @@ export default function PatternsView() {
           sub="target: under 2%"
         />
         <BentoCard
-          label="Missed Opportunities"
+          label="Missed Wins"
           hero={totalMissedBrilliancies}
           heroColor="#4DC7D3"
-          sub="missed brilliant shots"
+          sub="winning edges dropped ≥150cp"
         />
 
         {/* Row 2: Chess Personality Profile & SVG Radar Chart */}
@@ -396,6 +572,75 @@ export default function PatternsView() {
         <BentoCard label="Playstyle Mapping" spanClass="sm:col-span-2">
           <div className="flex items-center justify-center py-2 h-full">
             <RadarChart profile={profile} />
+          </div>
+        </BentoCard>
+
+        {/* Row 2.5: Engine Coaching Insights + Piece Vulnerability & Castling */}
+        {(insights || []).length > 0 && (
+          <BentoCard label="Key Coaching Insights" spanClass="sm:col-span-2">
+            <div className="flex flex-col gap-2.5 mt-1">
+              {insights.slice(0, 4).map((ins, idx) => {
+                const isHigh = ins.severity === 'high';
+                return (
+                  <div
+                    key={idx}
+                    className={`glass rounded-xl p-3 border-l-2 ${
+                      isHigh ? 'border-l-[#E86A50] bg-[#E86A50]/[0.05]' : 'border-l-[#E09A42] bg-[#E09A42]/[0.04]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <span className="text-xs font-700 text-[#F7EFE4]">{ins.title}</span>
+                      <span
+                        className={`text-[10px] font-mono uppercase px-1.5 py-0.5 rounded ${
+                          isHigh ? 'bg-[#E86A50]/20 text-[#F39682]' : 'bg-[#E09A42]/20 text-[#E09A42]'
+                        }`}
+                      >
+                        {ins.severity || 'medium'}
+                      </span>
+                    </div>
+                    <p className="text-xs text-[#C9B39E] leading-relaxed m-0">{ins.detail}</p>
+                  </div>
+                );
+              })}
+            </div>
+          </BentoCard>
+        )}
+
+        <BentoCard label="Most Vulnerable Pieces" spanClass={(insights || []).length > 0 ? 'sm:col-span-2' : 'sm:col-span-2 lg:col-span-4'}>
+          <div className="flex flex-col justify-between h-full gap-3">
+            {sortedPieces.length > 0 ? (
+              <div className="space-y-2.5 mt-1">
+                {sortedPieces.slice(0, 5).map(([piece, cnt]) => {
+                  const widthPct = Math.max(12, Math.round((cnt / maxPieceCount) * 100));
+                  return (
+                    <div key={piece} className="flex items-center gap-3">
+                      <span className="text-xs capitalize text-[#F7DAC4] w-20 font-mono shrink-0">{piece}</span>
+                      <div className="flex-1 h-2 bg-white/[0.06] rounded-full overflow-hidden">
+                        <div className="h-full bg-[#E86A50] rounded-full" style={{ width: `${widthPct}%` }} />
+                      </div>
+                      <span className="font-mono text-xs text-[#F39682] w-16 text-right shrink-0">
+                        {cnt} {cnt === 1 ? 'blunder' : 'blunders'}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="text-xs text-[#A68B76]">No recurring piece-specific blunders detected.</p>
+            )}
+
+            {castlingDelayPercent !== null && (
+              <div className="pt-3 border-t border-white/[0.06] flex items-center justify-between gap-2">
+                <span className="text-xs text-[#C9B39E]">Games without castling by move 15</span>
+                <span
+                  className={`font-mono text-sm font-700 ${
+                    castlingDelayPercent > 40 ? 'text-[#E86A50]' : 'text-[#4FAE78]'
+                  }`}
+                >
+                  {castlingDelayPercent}%
+                </span>
+              </div>
+            )}
           </div>
         </BentoCard>
 
@@ -479,10 +724,10 @@ export default function PatternsView() {
         </BentoCard>
 
         {/* Phase distribution */}
-        <BentoCard label="Blunders by Phase">
-          <PhaseBar label="Opening"    count={phaseBl.opening || 0}    total={totalPhBl} color="#E09A42" />
-          <PhaseBar label="Middlegame" count={phaseBl.middlegame || 0} total={totalPhBl} color="#E86A50" />
-          <PhaseBar label="Endgame"    count={phaseBl.endgame || 0}    total={totalPhBl} color="#E09A42" />
+        <BentoCard label="Errors by Phase">
+          <PhaseBar label="Opening"    count={phaseBl.opening || 0}    mistakes={mistakesByPhase?.opening || 0}    total={totalPhBl} color="#E09A42" />
+          <PhaseBar label="Middlegame" count={phaseBl.middlegame || 0} mistakes={mistakesByPhase?.middlegame || 0} total={totalPhBl} color="#E86A50" />
+          <PhaseBar label="Endgame"    count={phaseBl.endgame || 0}    mistakes={mistakesByPhase?.endgame || 0}    total={totalPhBl} color="#E09A42" />
         </BentoCard>
 
         {/* Accuracy trend */}

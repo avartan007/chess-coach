@@ -2,6 +2,7 @@ import React from 'react';
 import useChessStore from '../store/useChessStore';
 import Board2D from '../components/UI/Board2D';
 import EvalBar from '../components/UI/EvalBar';
+import { formatClock, formatUciMove } from '../api/api';
 
 // ── Classification helpers (WCAG 2.2 AA contrast compliant) ─
 
@@ -282,7 +283,7 @@ export default function AnalysisView() {
   const hlFrom  = activeMoveIdx >= 0 ? moves[activeMoveIdx]?.uci?.slice(0, 2) : null;
   const hlTo    = activeMoveIdx >= 0 ? moves[activeMoveIdx]?.uci?.slice(2, 4) : null;
   const curMove = activeMoveIdx >= 0 ? moves[activeMoveIdx] : null;
-  const evalScore = curMove?.cp != null ? (curMove.cls === 'blunder' ? -curMove.cp : curMove.cp) : 0;
+  const evalScore = curMove?.evalCp != null ? curMove.evalCp : 0;
 
   // Dynamic Session Theme colors based on game phase (now preserved in api.js!)
   const phase = curMove?.phase || 'opening';
@@ -333,7 +334,7 @@ export default function AnalysisView() {
               <span className="text-xs font-mono uppercase tracking-[1.5px] text-[#A68B76]">Moves</span>
               {curMove && (
                 <span className="text-xs font-600 truncate" style={{ color: curMove.imb ? '#4DC7D3' : CLS_COLOR[curMove.cls] }}>
-                  {curMove.imb ? '★ Missed Brill.' : `${CLS_ICON[curMove.cls]} ${curMove.cls}`}
+                  {curMove.imb ? '★ Missed Win' : `${CLS_ICON[curMove.cls]} ${curMove.cls}`}
                 </span>
               )}
             </div>
@@ -345,7 +346,7 @@ export default function AnalysisView() {
           </div>
         </div>
 
-        {/* AI Persona Commentary Panel */}
+        {/* AI Persona Commentary Panel + Move Clock & Best-Move Telemetry */}
         <div
           className="mx-4 sm:mx-6 mb-3 p-4 glass rounded-xl flex items-start gap-3 sm:gap-4 border-l-4"
           style={{ borderLeftColor: PERSONA_COLORS[coachPersona] }}
@@ -356,16 +357,45 @@ export default function AnalysisView() {
             {coachPersona === 'teacher' && '🧘'}
             {coachPersona === 'brutal' && '💀'}
           </div>
-          <div className="min-w-0">
-            <div
-              className="text-xs font-mono font-700 tracking-wider uppercase"
-              style={{ color: PERSONA_COLORS[coachPersona] }}
-            >
-              {PERSONA_NAMES[coachPersona]} Analysis
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div
+                className="text-xs font-mono font-700 tracking-wider uppercase"
+                style={{ color: PERSONA_COLORS[coachPersona] }}
+              >
+                {PERSONA_NAMES[coachPersona]} Analysis
+              </div>
+              {curMove && (curMove.timeSpent != null || curMove.clk != null) && (
+                <div className="flex items-center gap-2 font-mono text-[11px]">
+                  {curMove.timeSpent != null && (
+                    <span
+                      className={`px-2 py-0.5 rounded-md border ${
+                        curMove.timeSpent < 1.8 && (curMove.cls === 'blunder' || curMove.cls === 'mistake')
+                          ? 'bg-[#E86A50]/15 border-[#E86A50]/40 text-[#F39682]'
+                          : 'bg-white/[0.04] border-white/[0.08] text-[#C9B39E]'
+                      }`}
+                    >
+                      {curMove.timeSpent < 1.8 && (curMove.cls === 'blunder' || curMove.cls === 'mistake') ? '⚡ Rushed · ' : '⏱ '}
+                      {curMove.timeSpent.toFixed(1)}s
+                    </span>
+                  )}
+                  {curMove.clk != null && (
+                    <span className="px-2 py-0.5 rounded-md bg-white/[0.04] border border-white/[0.08] text-[#A68B76]">
+                      Clk {formatClock(curMove.clk)}
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
             <p className="text-sm text-[#C9B39E] leading-relaxed mt-1">
               {getCoachMoveInsight(curMove, coachPersona)}
             </p>
+            {curMove?.bestMoveUci && ['blunder', 'mistake', 'inaccuracy'].includes(curMove.cls) && (
+              <div className="mt-2 text-xs font-mono text-[#4FAE78]">
+                Engine Best: <strong className="text-[#F7EFE4]">{formatUciMove(curMove.bestMoveUci, curMove.fenBefore)}</strong>
+                {curMove.cp ? <span className="text-[#A68B76]"> (saved {(curMove.cp / 100).toFixed(1)} pawns)</span> : null}
+              </div>
+            )}
           </div>
         </div>
 
@@ -391,7 +421,7 @@ export default function AnalysisView() {
             {curMove ? (
               <>
                 <span style={{ color: curMove.imb ? '#4DC7D3' : CLS_COLOR[curMove.cls], fontWeight: 700 }}>
-                  {curMove.imb ? 'MISSED BRILLIANCY' : curMove.cls?.toUpperCase()}
+                  {curMove.imb ? 'MISSED WIN' : curMove.cls?.toUpperCase()}
                 </span>
                 {' '}— Move {Math.ceil((activeMoveIdx + 1) / 2)}: <strong className="text-[#F7DAC4]">{curMove.san}</strong>
               </>

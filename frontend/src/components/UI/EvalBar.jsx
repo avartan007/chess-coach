@@ -8,17 +8,19 @@ function evalToPercent(evalScore) {
   return clamp(((evalScore + 800) / 1600) * 100, 5, 95);
 }
 
+const MATE_THRESHOLD_CP = 9000;
+
 function formatLabel(evalScore) {
-  if (evalScore >= 99) return '+M';
-  if (evalScore <= -99) return '-M';
+  if (evalScore >= MATE_THRESHOLD_CP) return '+M';
+  if (evalScore <= -MATE_THRESHOLD_CP) return '-M';
   const abs = Math.abs(evalScore);
   const sign = evalScore >= 0 ? '+' : '-';
   return `${sign}${(abs / 100).toFixed(1)}`;
 }
 
 export default function EvalBar({ evalScore = 0 }) {
-  const isMateWhite = evalScore >= 99;
-  const isMateBlack = evalScore <= -99;
+  const isMateWhite = evalScore >= MATE_THRESHOLD_CP;
+  const isMateBlack = evalScore <= -MATE_THRESHOLD_CP;
   const isMate = isMateWhite || isMateBlack;
 
   // whitePct = percent of bar that is "white" (top of bar = white's side)
