@@ -13,14 +13,17 @@ export const T = {
   ink2: '#C9B39E',
   ink3: '#A68B76',
   accent: '#E27D38',
+  accentLt: '#F0AB6C',
   accentSoft: 'rgba(226,125,56,0.14)',
   accentBorder: 'rgba(226,125,56,0.42)',
   danger: '#E86A50',
-  dangerSoft: 'rgba(232,106,80,0.14)',
+  dangerSoft: 'rgba(232,106,80,0.15)',
   warn: '#E5B84B',
   warnSoft: 'rgba(229,184,75,0.14)',
-  info: '#5CA9E6',
-  infoSoft: 'rgba(92,169,230,0.14)',
+  info: '#4DC7D3',
+  infoSoft: 'rgba(77,199,211,0.14)',
+  blue: '#6BA3DC',
+  blueSoft: 'rgba(107,163,220,0.14)',
   success: '#4FAE78',
   successSoft: 'rgba(79,174,120,0.16)',
   sqLt: '#DEDBC8',
@@ -69,12 +72,23 @@ export const env = (t, inStart, inDur, outStart, outDur) => {
   return 1;
 };
 
+/** Deterministic damped impact shake (zero Math.random, pure f(t)) */
+export const impactShake = (t, at, dur = 0.34, amp = 7) => {
+  const p = seg(t, at, dur);
+  if (p <= 0 || p >= 1) return { x: 0, y: 0 };
+  const decay = (1 - p) * (1 - p);
+  return {
+    x: Math.sin(p * Math.PI * 7) * amp * decay,
+    y: Math.cos(p * Math.PI * 5) * (amp * 0.45) * decay,
+  };
+};
+
 // ─── GPU-Cached Static Film Grain (Zero feTurbulence) ─────────────────────────
 export const FilmGrain = React.memo(function FilmGrain() {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute inset-0 z-40 opacity-[0.035]"
+      className="pointer-events-none absolute inset-0 z-40 opacity-[0.036]"
       style={{
         backgroundImage:
           'radial-gradient(rgba(247,239,228,0.9) 0.5px, transparent 0.5px), radial-gradient(rgba(226,125,56,0.5) 0.5px, transparent 0.5px)',
@@ -108,6 +122,39 @@ export const RegistrationMarks = React.memo(function RegistrationMarks() {
     </div>
   );
 });
+
+// ─── Diagonal Specular Light Sheen (GPU translate3d, Zero Blur) ───────────────
+export function SpecularSheen({ t, at, dur = 0.85, opacity = 0.24 }) {
+  const p = seg(t, at, dur);
+  if (p <= 0 || p >= 1) return null;
+  const ep = easeIO(p);
+  const xPct = lerp(-120, 220, ep);
+  return (
+    <div
+      aria-hidden="true"
+      style={{
+        position: 'absolute',
+        inset: 0,
+        overflow: 'hidden',
+        borderRadius: 'inherit',
+        pointerEvents: 'none',
+      }}
+    >
+      <div
+        style={{
+          position: 'absolute',
+          top: '-30%',
+          left: 0,
+          width: '44%',
+          height: '160%',
+          background: `linear-gradient(105deg, transparent 0%, rgba(247,239,228,${opacity}) 50%, transparent 100%)`,
+          transform: `translate3d(${xPct.toFixed(1)}%, 0, 0) skewX(-18deg)`,
+          willChange: 'transform',
+        }}
+      />
+    </div>
+  );
+}
 
 // ─── Swift Word-by-Word Blur+Rise Kinetic Captions ────────────────────────────
 export function KineticWords({
@@ -225,7 +272,7 @@ export function FocusBox({ show, color = T.accent, className = '' }) {
 
 // ─── Expanding Click Ring / Shockwave ─────────────────────────────────────────
 export function ClickRing({ x, y, t, at, size = 64, color = T.accent }) {
-  const p = seg(t, at, 0.42);
+  const p = seg(t, at, 0.46);
   if (p <= 0 || p >= 1) return null;
   const ep = expoOut(p);
   return (
@@ -240,7 +287,7 @@ export function ClickRing({ x, y, t, at, size = 64, color = T.accent }) {
         borderRadius: '999px',
         border: `2px solid ${color}`,
         opacity: 1 - ep,
-        transform: `scale(${(0.35 + 1.25 * ep).toFixed(3)})`,
+        transform: `scale(${(0.32 + 1.32 * ep).toFixed(3)})`,
         pointerEvents: 'none',
         zIndex: 35,
       }}
@@ -290,7 +337,9 @@ export function StageHUD({ t, activeStage, isNight = false }) {
 
   const mm = String(Math.floor(t / 60)).padStart(2, '0');
   const ss = String(Math.floor(t % 60)).padStart(2, '0');
+  const frameNum = String(Math.min(3600, Math.floor(t * 60))).padStart(4, '0');
   const progressPct = clamp(t / FILM_DURATION) * 100;
+  const dotPulse = 0.55 + 0.45 * Math.sin(t * 5.2);
 
   return (
     <div
@@ -303,13 +352,13 @@ export function StageHUD({ t, activeStage, isNight = false }) {
           style={{
             height: '100%',
             width: `${progressPct.toFixed(2)}%`,
-            background: T.accent,
+            background: `linear-gradient(90deg, ${T.accent} 0%, ${T.accentLt} 100%)`,
           }}
         />
       </div>
 
       <div
-        className="flex items-center justify-between px-10 py-3.5"
+        className="flex items-center justify-between px-10 py-3"
         style={{ borderBottom: `1px solid ${line}` }}
       >
         <div className="flex items-center gap-2.5 font-mono text-xs tracking-wide">
@@ -320,24 +369,27 @@ export function StageHUD({ t, activeStage, isNight = false }) {
               height: 7,
               borderRadius: '999px',
               background: T.accent,
+              opacity: dotPulse,
+              boxShadow: `0 0 8px ${T.accent}`,
             }}
           />
           <span style={{ fontWeight: 600 }}>CHESS COACH OS</span>
-          <span style={{ color: muted }}>/ DEPTH-14 ENGINE</span>
+          <span style={{ color: muted }}>/ STOCKFISH 16 · DEPTH-14</span>
         </div>
 
         <div className="flex items-center gap-4 font-mono text-xs tabular-nums" style={{ color: muted }}>
+          <span style={{ color: 'rgba(226,125,56,0.72)' }}>{`F${frameNum}`}</span>
           <span>{`0${activeStage + 1}/07`}</span>
           <span>{`${mm}:${ss} / 01:00`}</span>
         </div>
       </div>
 
       {/* 7-Stage Stepper Pill */}
-      <div className="flex justify-center pt-2.5">
+      <div className="flex justify-center pt-2">
         <div
           className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-mono text-[11px] tracking-wide"
           style={{
-            background: isNight ? 'rgba(20,14,11,0.92)' : 'rgba(20,14,11,0.82)',
+            background: isNight ? 'rgba(20,14,11,0.92)' : 'rgba(20,14,11,0.84)',
             border: `1px solid ${line}`,
           }}
         >
@@ -352,9 +404,8 @@ export function StageHUD({ t, activeStage, isNight = false }) {
                   gap: 6,
                   padding: active ? '2px 8px' : '2px 3px',
                   borderRadius: 999,
-                  background: active ? 'rgba(226,125,56,0.20)' : 'transparent',
+                  background: active ? 'rgba(226,125,56,0.22)' : 'transparent',
                   border: active ? `1px solid ${T.accentBorder}` : '1px solid transparent',
-                  transition: 'background 0.16s ease',
                 }}
               >
                 <span
@@ -377,11 +428,66 @@ export function StageHUD({ t, activeStage, isNight = false }) {
   );
 }
 
-// ─── Crisp Mini Chessboard Component (Pure f(t) Friendly) ──────────────────────
-const PIECE_GLYPHS = {
+// ─── Animated Stockfish Centipawn Evaluation Sparkline ────────────────────────
+export function EvalSparkline({ progress = 1, width = 340, height = 74 }) {
+  // Normalized y points (0 = top White winning, height = bottom Black winning)
+  const pts = [
+    [0, 34], [38, 32], [76, 36], [114, 30], [152, 42],
+    [190, 12], [228, 62], [266, 65], [304, 58], [340, 68],
+  ];
+  const d = pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p[0]} ${p[1]}`).join(' ');
+  const totalLen = 430;
+  const p = clamp(progress);
+
+  return (
+    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true" style={{ overflow: 'visible' }}>
+      <defs>
+        <linearGradient id="eval-line-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stopColor={T.success} />
+          <stop offset="55%" stopColor={T.accent} />
+          <stop offset="100%" stopColor={T.danger} />
+        </linearGradient>
+      </defs>
+      {/* Zero evaluation baseline */}
+      <line x1="0" y1={height / 2} x2={width} y2={height / 2} stroke="rgba(247,239,228,0.14)" strokeDasharray="3 4" strokeWidth="1" />
+      <path d={d} fill="none" stroke="rgba(247,239,228,0.08)" strokeWidth="2" />
+      <path
+        d={d}
+        fill="none"
+        stroke="url(#eval-line-grad)"
+        strokeWidth="2.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeDasharray={totalLen}
+        strokeDashoffset={totalLen * (1 - p)}
+      />
+      {/* Peak missed win dot */}
+      {p > 0.56 && (
+        <circle cx={190} cy={12} r="4.5" fill={T.info} stroke="#0A0805" strokeWidth="1.5" />
+      )}
+      {/* Blunder cliff dot */}
+      {p > 0.68 && (
+        <g>
+          <circle cx={228} cy={62} r="5.5" fill={T.danger} stroke="#0A0805" strokeWidth="1.5" />
+          <circle cx={228} cy={62} r="10" fill="none" stroke={T.danger} strokeWidth="1.2" opacity="0.55" />
+        </g>
+      )}
+    </svg>
+  );
+}
+
+// ─── Crisp Mini Chessboard with Live Piece Glides & Coordinates ───────────────
+export const PIECE_GLYPHS = {
   K: '♔', Q: '♕', R: '♖', B: '♗', N: '♘', P: '♙',
   k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟',
 };
+
+export function sqToCenter(alg, size) {
+  const sq = size / 8;
+  const file = alg.charCodeAt(0) - 97;
+  const rank = 8 - parseInt(alg[1], 10);
+  return { x: file * sq + sq / 2, y: rank * sq + sq / 2 };
+}
 
 export function MiniBoard({
   fen,
@@ -390,15 +496,13 @@ export function MiniBoard({
   bestArrow = null,
   pulseSquare = null,
   pulseP = 0,
+  movingPiece = null, // { piece: 'Q', from: 'f3', to: 'f7', progress: 0..1, trailColor?: string }
+  coordinates = true,
+  shake = { x: 0, y: 0 },
 }) {
   const rows = fen.split(' ')[0].split('/');
   const sq = size / 8;
-
-  const sqToXY = (alg) => {
-    const file = alg.charCodeAt(0) - 97;
-    const rank = 8 - parseInt(alg[1], 10);
-    return { x: file * sq + sq / 2, y: rank * sq + sq / 2 };
-  };
+  const hideFrom = movingPiece && movingPiece.progress > 0.01 && movingPiece.progress < 0.999 ? movingPiece.from : null;
 
   return (
     <div
@@ -408,8 +512,10 @@ export function MiniBoard({
         height: size,
         borderRadius: 10,
         overflow: 'hidden',
-        border: '1px solid rgba(226,125,56,0.32)',
-        boxShadow: '0 24px 60px rgba(0,0,0,0.68)',
+        border: '1px solid rgba(226,125,56,0.34)',
+        boxShadow: '0 24px 60px rgba(0,0,0,0.72)',
+        transform: (shake.x || shake.y) ? `translate3d(${shake.x.toFixed(1)}px, ${shake.y.toFixed(1)}px, 0)` : undefined,
+        backfaceVisibility: 'hidden',
       }}
     >
       <div
@@ -444,6 +550,16 @@ export function MiniBoard({
                       justifyContent: 'center',
                     }}
                   >
+                    {coordinates && cIdx === 0 && (
+                      <span style={{ position: 'absolute', top: 2, left: 3, fontSize: Math.max(8, sq * 0.21), fontFamily: 'JetBrains Mono, monospace', fontWeight: 700, color: isLight ? '#6B483A' : '#DEDBC8', opacity: 0.72 }}>
+                        {rank}
+                      </span>
+                    )}
+                    {coordinates && rIdx === 7 && (
+                      <span style={{ position: 'absolute', bottom: 1, right: 3, fontSize: Math.max(8, sq * 0.21), fontFamily: 'JetBrains Mono, monospace', fontWeight: 700, color: isLight ? '#6B483A' : '#DEDBC8', opacity: 0.72 }}>
+                        {file}
+                      </span>
+                    )}
                     {pulseSquare === alg && pulseP > 0 && (
                       <div
                         style={{
@@ -466,6 +582,7 @@ export function MiniBoard({
               const isLight = (rIdx + cIdx) % 2 === 0;
               const isWhite = ch === ch.toUpperCase();
               const hl = highlight.find(h => h.sq === alg);
+              const hidden = hideFrom === alg;
               cells.push(
                 <div
                   key={`${rIdx}-${cIdx}`}
@@ -484,7 +601,17 @@ export function MiniBoard({
                     userSelect: 'none',
                   }}
                 >
-                  {PIECE_GLYPHS[ch] || ''}
+                  {coordinates && cIdx === 0 && (
+                    <span style={{ position: 'absolute', top: 2, left: 3, fontSize: Math.max(8, sq * 0.21), fontFamily: 'JetBrains Mono, monospace', fontWeight: 700, color: isLight ? '#6B483A' : '#DEDBC8', opacity: 0.72, textShadow: 'none' }}>
+                      {rank}
+                    </span>
+                  )}
+                  {coordinates && rIdx === 7 && (
+                    <span style={{ position: 'absolute', bottom: 1, right: 3, fontSize: Math.max(8, sq * 0.21), fontFamily: 'JetBrains Mono, monospace', fontWeight: 700, color: isLight ? '#6B483A' : '#DEDBC8', opacity: 0.72, textShadow: 'none' }}>
+                      {file}
+                    </span>
+                  )}
+                  {!hidden && (PIECE_GLYPHS[ch] || '')}
                   {pulseSquare === alg && pulseP > 0 && (
                     <div
                       style={{
@@ -505,11 +632,13 @@ export function MiniBoard({
         })}
       </div>
 
+      {/* Best-Move Vector Arrow */}
       {bestArrow && bestArrow.progress > 0.01 && (() => {
-        const a = sqToXY(bestArrow.from);
-        const b = sqToXY(bestArrow.to);
+        const a = sqToCenter(bestArrow.from, size);
+        const b = sqToCenter(bestArrow.to, size);
         const cx = lerp(a.x, b.x, clamp(bestArrow.progress));
         const cy = lerp(a.y, b.y, clamp(bestArrow.progress));
+        const markerId = `film-arrow-${bestArrow.from}-${bestArrow.to}`;
         return (
           <svg
             aria-hidden="true"
@@ -519,7 +648,7 @@ export function MiniBoard({
             style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}
           >
             <defs>
-              <marker id="film-arrow" markerWidth="6" markerHeight="6" refX="4.5" refY="3" orient="auto">
+              <marker id={markerId} markerWidth="6" markerHeight="6" refX="4.5" refY="3" orient="auto">
                 <polygon points="0 0, 6 3, 0 6" fill={bestArrow.color || T.success} />
               </marker>
             </defs>
@@ -531,12 +660,154 @@ export function MiniBoard({
               stroke={bestArrow.color || T.success}
               strokeWidth={5.5}
               strokeLinecap="round"
-              markerEnd="url(#film-arrow)"
+              markerEnd={`url(#${markerId})`}
               opacity={0.94}
             />
           </svg>
         );
       })()}
+
+      {/* Smooth 120Hz Gliding Piece Layer with Motion Trail */}
+      {movingPiece && movingPiece.progress > 0.01 && movingPiece.progress < 0.999 && (() => {
+        const a = sqToCenter(movingPiece.from, size);
+        const b = sqToCenter(movingPiece.to, size);
+        const p = easeIO(movingPiece.progress);
+        const curX = lerp(a.x, b.x, p);
+        const curY = lerp(a.y, b.y, p);
+        const lift = Math.sin(p * Math.PI);
+        const scale = 1 + lift * 0.24;
+        const isWhite = movingPiece.piece === movingPiece.piece.toUpperCase();
+        return (
+          <>
+            <svg
+              aria-hidden="true"
+              width={size}
+              height={size}
+              viewBox={`0 0 ${size} ${size}`}
+              style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}
+            >
+              <line
+                x1={a.x}
+                y1={a.y}
+                x2={curX}
+                y2={curY}
+                stroke={movingPiece.trailColor || T.accent}
+                strokeWidth={4}
+                strokeLinecap="round"
+                opacity={0.55 * (1 - p * 0.4)}
+              />
+            </svg>
+            <div
+              aria-hidden="true"
+              style={{
+                position: 'absolute',
+                left: 0,
+                top: 0,
+                width: sq,
+                height: sq,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: sq * 0.76,
+                lineHeight: 1,
+                color: isWhite ? '#FFFFFF' : '#16110E',
+                textShadow: isWhite
+                  ? `0 ${(4 + lift * 10).toFixed(1)}px ${(8 + lift * 12).toFixed(1)}px rgba(0,0,0,0.85)`
+                  : `0 ${(4 + lift * 10).toFixed(1)}px ${(8 + lift * 12).toFixed(1)}px rgba(0,0,0,0.65)`,
+                transform: `translate3d(${(curX - sq / 2).toFixed(1)}px, ${(curY - sq / 2 - lift * 8).toFixed(1)}px, 0) scale(${scale.toFixed(3)})`,
+                pointerEvents: 'none',
+                zIndex: 10,
+              }}
+            >
+              {PIECE_GLYPHS[movingPiece.piece] || ''}
+            </div>
+          </>
+        );
+      })()}
+    </div>
+  );
+}
+
+// ─── Real 2.4× Optical Glass Magnifying Loupe ─────────────────────────────────
+export function OpticalLoupe({ fen, targetSq = 'f7', zoom = 2.4, diameter = 166, progress = 1, driftX = 0, driftY = 0 }) {
+  if (progress <= 0.01) return null;
+  const baseSize = 352;
+  const center = sqToCenter(targetSq, baseSize);
+  const offsetX = diameter / 2 - center.x * zoom;
+  const offsetY = diameter / 2 - center.y * zoom;
+
+  return (
+    <div
+      aria-hidden="true"
+      style={{
+        position: 'relative',
+        width: diameter,
+        height: diameter,
+        borderRadius: '999px',
+        overflow: 'hidden',
+        border: `2.5px solid ${T.accent}`,
+        background: '#0E0A08',
+        boxShadow: '0 24px 56px rgba(0,0,0,0.86), 0 0 0 5px rgba(226,125,56,0.16)',
+        opacity: progress,
+        transform: `translate3d(${driftX.toFixed(1)}px, ${(((1 - progress) * 16) + driftY).toFixed(1)}px, 40px) scale(${(0.84 + 0.16 * progress).toFixed(3)})`,
+        backfaceVisibility: 'hidden',
+      }}
+    >
+      {/* Magnified real chessboard crop */}
+      <div
+        style={{
+          position: 'absolute',
+          left: 0,
+          top: 0,
+          transform: `translate3d(${offsetX.toFixed(1)}px, ${offsetY.toFixed(1)}px, 0) scale(${zoom})`,
+          transformOrigin: 'top left',
+        }}
+      >
+        <MiniBoard
+          fen={fen}
+          size={baseSize}
+          coordinates={false}
+          highlight={[{ sq: targetSq, bg: 'rgba(232,106,80,0.68)' }]}
+        />
+      </div>
+
+      {/* Optical glass rim + precision reticle */}
+      <svg width={diameter} height={diameter} viewBox={`0 0 ${diameter} ${diameter}`} style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
+        <circle cx={diameter / 2} cy={diameter / 2} r={diameter / 2 - 4} fill="none" stroke="rgba(247,239,228,0.22)" strokeWidth="1" />
+        <line x1={diameter / 2 - 22} y1={diameter / 2} x2={diameter / 2 - 6} y2={diameter / 2} stroke={T.danger} strokeWidth="1.6" />
+        <line x1={diameter / 2 + 6} y1={diameter / 2} x2={diameter / 2 + 22} y2={diameter / 2} stroke={T.danger} strokeWidth="1.6" />
+        <line x1={diameter / 2} y1={diameter / 2 - 22} x2={diameter / 2} y2={diameter / 2 - 6} stroke={T.danger} strokeWidth="1.6" />
+        <line x1={diameter / 2} y1={diameter / 2 + 6} x2={diameter / 2} y2={diameter / 2 + 22} stroke={T.danger} strokeWidth="1.6" />
+        {/* Glass specular highlight arc */}
+        <path
+          d={`M ${diameter * 0.18} ${diameter * 0.34} A ${diameter * 0.42} ${diameter * 0.42} 0 0 1 ${diameter * 0.66} ${diameter * 0.14}`}
+          fill="none"
+          stroke="rgba(255,255,255,0.42)"
+          strokeWidth="3"
+          strokeLinecap="round"
+        />
+      </svg>
+
+      {/* Bottom telemetry pill inside loupe */}
+      <div
+        style={{
+          position: 'absolute',
+          bottom: 10,
+          left: '50%',
+          transform: 'translateX(-50%)',
+          padding: '2px 9px',
+          borderRadius: 999,
+          background: 'rgba(10,8,5,0.88)',
+          border: `1px solid ${T.danger}`,
+          fontFamily: 'JetBrains Mono, monospace',
+          fontSize: 10,
+          fontWeight: 700,
+          color: T.danger,
+          whiteSpace: 'nowrap',
+        }}
+      >
+        {`${targetSq.toUpperCase()} · ${zoom.toFixed(1)}×`}
+      </div>
     </div>
   );
 }

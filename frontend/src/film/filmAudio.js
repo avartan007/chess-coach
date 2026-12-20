@@ -10,41 +10,45 @@ export function createFilmAudio(voUrl = '/film-vo.mp3') {
   let muted = true;
   let lastCueSec = -1;
 
-  // Crisp rhythmic SFX cues locked to exact 7-beat cuts and sub-beat hits
+  // Crisp rhythmic SFX cues locked to exact 7-beat cuts, piece glides & sub-beat hits
   const CUES = [
-    // Beat 1: Friction (0.00 - 7.25)
+    // Beat 1: Friction (0.00 - 7.25) — 4 blunder drops
     { t: 0.15, type: 'pluck', freq: 220 },
     { t: 1.05, type: 'click' },
-    { t: 2.00, type: 'click' },
-    { t: 2.95, type: 'click' },
-    { t: 3.90, type: 'click' },
-    // Beat 2: Import (7.25 - 16.36)
+    { t: 2.58, type: 'click' },
+    { t: 4.02, type: 'click' },
+    { t: 5.42, type: 'click' },
+    // Beat 2: Import (7.25 - 16.36) — source tabs + sync + 5 replay moves
     { t: 7.25, type: 'sweep' },
+    { t: 7.85, type: 'click' },
+    { t: 8.30, type: 'click' },
     { t: 10.65, type: 'click' },
-    { t: 11.40, type: 'pluck', freq: 329.63 },
-    // Beat 3: Grades (16.36 - 25.28)
+    { t: 11.15, type: 'pluck', freq: 329.63 },
+    { t: 12.80, type: 'click' },
+    { t: 14.50, type: 'click' },
+    // Beat 3: Grades (16.36 - 25.28) — 4 live plies + cliff
     { t: 16.36, type: 'sweep' },
-    { t: 18.60, type: 'click' },
-    { t: 20.10, type: 'click' },
-    { t: 21.80, type: 'pluck', freq: 293.66 },
-    // Beat 4: Patterns (25.28 - 33.69)
+    { t: 16.95, type: 'click' },
+    { t: 18.25, type: 'click' },
+    { t: 19.98, type: 'subdrop' },
+    { t: 20.50, type: 'pluck', freq: 293.66 },
+    // Beat 4: Patterns (25.28 - 33.69) — radar + KPIs + tilt
     { t: 25.28, type: 'sweep' },
-    { t: 27.60, type: 'pluck', freq: 349.23 },
-    { t: 30.80, type: 'click' },
-    // Beat 5: Coach (33.69 - 43.27)
+    { t: 26.40, type: 'pluck', freq: 349.23 },
+    { t: 28.40, type: 'click' },
+    // Beat 5: Coach (33.69 - 43.27) — loupe + 4 coach persona switches
     { t: 33.69, type: 'sweep' },
-    { t: 36.10, type: 'pluck', freq: 392.0 },
-    { t: 38.40, type: 'click' },
-    { t: 39.20, type: 'click' },
-    { t: 40.00, type: 'click' },
-    { t: 40.80, type: 'click' },
-    // Beat 6: Drill / Night Plate (43.27 - 51.46)
+    { t: 35.80, type: 'pluck', freq: 392.0 },
+    { t: 37.60, type: 'click' },
+    { t: 39.40, type: 'click' },
+    { t: 41.10, type: 'click' },
+    // Beat 6: Drill / Night Plate (43.27 - 51.46) — Queen glide + checkmate
     { t: 43.27, type: 'subdrop' },
-    { t: 45.95, type: 'click' },
-    { t: 46.85, type: 'chime' },
+    { t: 45.00, type: 'click' },
+    { t: 46.16, type: 'chime' },
     // Beat 7: Local Close (51.46 - 60.00)
     { t: 51.46, type: 'sweep' },
-    { t: 55.60, type: 'chime' },
+    { t: 55.20, type: 'chime' },
   ];
 
   // Exact speech windows from Kokoro-82M synthesis (scaled by 1 / 1.164676)
@@ -158,12 +162,12 @@ export function createFilmAudio(voUrl = '/film-vo.mp3') {
       osc.type = 'sine';
       osc.frequency.setValueAtTime(132, now);
       osc.frequency.exponentialRampToValueAtTime(36, now + 0.42);
-      g.gain.setValueAtTime(0.32, now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.52);
+      g.gain.setValueAtTime(0.28, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.50);
       osc.connect(g);
       g.connect(master);
       osc.start(now);
-      osc.stop(now + 0.55);
+      osc.stop(now + 0.54);
     } else if (cue.type === 'chime') {
       [523.25, 659.25, 783.99].forEach((f, idx) => {
         const osc = ctx.createOscillator();

@@ -207,10 +207,12 @@ export default function FilmPlayer({ onClose }) {
     }
   };
 
+  const activeChapter = getActiveStage(t);
+
   return (
     <div
       ref={containerRef}
-      className="min-h-[100svh] lg:h-[100dvh] w-full bg-[#060403] flex flex-col justify-between p-4 sm:p-6 box-border"
+      className="min-h-[100svh] lg:h-[100dvh] w-full bg-[#060403] flex flex-col justify-between p-4 sm:p-5 box-border"
     >
       {/* Scaled Stage Viewport */}
       <div
@@ -255,61 +257,84 @@ export default function FilmPlayer({ onClose }) {
         Tip: tap Fullscreen or rotate for a larger view.
       </p>
 
-      {/* WCAG 2.2 AA Playback Controls */}
-      <div className="mt-4 max-w-[1280px] w-full mx-auto glass rounded-2xl px-4 py-3 flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          onClick={handleTogglePlay}
-          className="btn-primary !py-2 !px-4 !text-xs !min-h-[44px]"
-        >
-          {playing ? 'Pause' : t >= FILM_DURATION - 0.1 ? 'Replay' : 'Play'}
-        </button>
-
-        <button
-          type="button"
-          onClick={handleToggleMute}
-          aria-pressed={!muted}
-          className="btn-secondary !py-2 !px-4 !text-xs !min-h-[44px]"
-        >
-          {muted ? 'Unmute Voiceover' : 'Mute Audio'}
-        </button>
-
-        <input
-          ref={scrubRef}
-          type="range"
-          min={0}
-          max={FILM_DURATION}
-          step={0.05}
-          defaultValue={t}
-          aria-label="Film timeline scrubber"
-          onChange={(e) => seek(e.target.value)}
-          className="flex-1 min-w-[140px] accent-[#E27D38] cursor-pointer h-11"
-        />
-
-        <span
-          ref={timeRef}
-          className="font-mono text-xs text-[#C9B39E] tabular-nums min-w-[92px] text-right"
-        >
-          00:00 / 01:00
-        </span>
-
-        <button
-          type="button"
-          onClick={handleFullscreen}
-          className="btn-secondary !py-2 !px-3.5 !text-xs !min-h-[44px]"
-        >
-          Fullscreen
-        </button>
-
-        {onClose && (
+      {/* WCAG 2.2 AA Playback Controls + 7-Chapter Quick Jump */}
+      <div className="mt-3 max-w-[1280px] w-full mx-auto glass rounded-2xl px-4 py-3 flex flex-col gap-2.5">
+        <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleTogglePlay}
+            className="btn-primary !py-2 !px-4 !text-xs !min-h-[44px]"
+          >
+            {playing ? 'Pause' : t >= FILM_DURATION - 0.1 ? 'Replay' : 'Play'}
+          </button>
+
+          <button
+            type="button"
+            onClick={handleToggleMute}
+            aria-pressed={!muted}
+            className="btn-secondary !py-2 !px-4 !text-xs !min-h-[44px]"
+          >
+            {muted ? 'Unmute Voiceover' : 'Mute Audio'}
+          </button>
+
+          <input
+            ref={scrubRef}
+            type="range"
+            min={0}
+            max={FILM_DURATION}
+            step={0.05}
+            defaultValue={t}
+            aria-label="Film timeline scrubber"
+            onChange={(e) => seek(e.target.value)}
+            className="flex-1 min-w-[140px] accent-[#E27D38] cursor-pointer h-11"
+          />
+
+          <span
+            ref={timeRef}
+            className="font-mono text-xs text-[#C9B39E] tabular-nums min-w-[92px] text-right"
+          >
+            00:00 / 01:00
+          </span>
+
+          <button
+            type="button"
+            onClick={handleFullscreen}
             className="btn-secondary !py-2 !px-3.5 !text-xs !min-h-[44px]"
           >
-            Back
+            Fullscreen
           </button>
-        )}
+
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              className="btn-secondary !py-2 !px-3.5 !text-xs !min-h-[44px]"
+            >
+              Back
+            </button>
+          )}
+        </div>
+
+        {/* Clickable 7-Chapter Jump Rail */}
+        <div className="hidden sm:flex items-center justify-between gap-1.5 pt-1 border-t border-white/[0.06]">
+          {BEATS.map((beat, idx) => {
+            const active = activeChapter === idx;
+            return (
+              <button
+                key={beat.label}
+                type="button"
+                onClick={() => seek(beat.start + 0.02)}
+                className={`flex-1 py-1.5 px-2 rounded-lg font-mono text-[11px] transition-colors cursor-pointer border ${
+                  active
+                    ? 'bg-[#E27D38]/20 border-[#E27D38]/50 text-[#F7EFE4] font-700'
+                    : 'bg-transparent border-transparent text-[#A68B76] hover:text-[#F7EFE4] hover:bg-white/[0.04]'
+                }`}
+              >
+                {`0${idx + 1} ${beat.label}`}
+              </button>
+            );
+          })}
+        </div>
       </div>
     </div>
   );
